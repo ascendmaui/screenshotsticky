@@ -259,12 +259,13 @@ struct VideoEditorView: View {
                     .lineLimit(1)
             }
             Spacer()
-            Image(systemName: "checkmark.shield")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.7))
-            Text("Captions:")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.white.opacity(0.7))
+            Toggle(isOn: $includeCaptionsInExport) {
+                Text("Captions")
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .toggleStyle(.switch)
+            .tint(StudioTheme.export)
+            .help("Burn captions into the export")
             Button {
                 Task { await export() }
             } label: {
@@ -296,20 +297,6 @@ struct VideoEditorView: View {
                 } else {
                     ProgressView("Loading…").tint(.white)
                 }
-                Text("ScreenshotSticky Studio")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(.ultraThinMaterial)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(0.35), lineWidth: 1)
-                            )
-                    )
-                    .allowsHitTesting(false)
                 if let cap = captions.first(where: { currentTime >= $0.start && currentTime <= $0.end }) {
                     VStack {
                         Spacer()
@@ -549,7 +536,7 @@ struct VideoEditorView: View {
                     Slider(value: $stillDuration, in: 0.5...10, step: 0.5)
                     Text(String(format: "%.1fs", stillDuration)).font(.caption.monospacedDigit())
                 }
-                Text("Drop screenshots from the sticky bar — they become \(String(format: "%.1f", stillDuration))s clips.")
+                Text("Drop screenshots from the sticky bar — they become \(String(format: \"%.1f\", stillDuration))s clips.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
 
@@ -734,7 +721,7 @@ struct VideoEditorView: View {
                     await MainActor.run {
                         clips.append(clip)
                         selectedClipID = clip.id
-                        statusMessage = "Added still \(url.lastPathComponent) (\(String(format: "%.1f", stillDuration))s)"
+                        statusMessage = "Added still \(url.lastPathComponent) (\(String(format: \"%.1f\", stillDuration))s)"
                     }
                 } catch {
                     await MainActor.run { statusMessage = "Still import failed: \(error.localizedDescription)" }

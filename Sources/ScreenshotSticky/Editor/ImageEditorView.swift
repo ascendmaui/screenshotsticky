@@ -412,7 +412,7 @@ struct ImageEditorView: View {
             stepCounter += 1
         case .select:
             break
-        default:
+        case .pen, .highlight, .line, .arrow, .rect, .ellipse, .blurBrush, .pixelate:
             current = DrawableAnnotation(tool: tool, points: [point], color: color, lineWidth: lineWidth)
         }
     }
@@ -425,7 +425,7 @@ struct ImageEditorView: View {
             cropRect = r
         case .text, .number, .select:
             break
-        default:
+        case .pen, .highlight, .line, .arrow, .rect, .ellipse, .blurBrush, .pixelate:
             current?.points.append(point)
         }
     }
@@ -441,7 +441,7 @@ struct ImageEditorView: View {
             }
         case .text, .number, .select:
             break
-        default:
+        case .pen, .highlight, .line, .arrow, .rect, .ellipse, .blurBrush, .pixelate:
             if let current {
                 pushUndo()
                 annotations.append(current)
@@ -853,7 +853,7 @@ struct ImageCanvasView: View {
             let circle = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
             ctx.fill(circle, with: .color(ann.color))
             ctx.draw(Text("\(ann.number)").font(.system(size: 12, weight: .bold)).foregroundColor(.white), at: p, anchor: .center)
-        default:
+        case .select, .crop:
             break
         }
     }

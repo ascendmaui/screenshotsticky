@@ -179,7 +179,7 @@ struct OnboardingView: View {
                 .fill(Color.white.opacity(0.28))
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
+                        .strokeBorder(Color.white.opacity(0.55), lineWidth: 1)
                 )
         )
     }
