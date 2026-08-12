@@ -3,282 +3,200 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ScreenshotSticky — Capture. Pin. Ship.</title>
-  <meta name="description" content="macOS screenshots and screen recordings that stick to your screen as floating tiles. Drag, preview, edit, export — built for Apple Silicon." />
-  <meta name="theme-color" content="#0a0c10" />
+  <title>ScreenshotSticky — glass capture for Mac</title>
+  <meta name="description" content="Frosted-glass screenshots & region recordings for macOS. Sticky tiles, Image Studio, Video Studio. Hold A to box-shot, S to box-record." />
+  <meta name="theme-color" content="#1a1a1a" />
   <link rel="icon" href="/assets/icon.png" type="image/png" />
-  <meta property="og:title" content="ScreenshotSticky" />
-  <meta property="og:description" content="Sticky screenshots & recordings for Mac. Capture once. Drop anywhere." />
-  <meta property="og:type" content="website" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <div class="noise" aria-hidden="true"></div>
-  <div class="orb orb-a" aria-hidden="true"></div>
-  <div class="orb orb-b" aria-hidden="true"></div>
+  <!-- Live blurred desktop photo under glass UI -->
+  <div class="desk" aria-hidden="true">
+    <div class="desk-photo"></div>
+    <div class="desk-scrim"></div>
+  </div>
 
-  <header class="nav">
-    <a class="brand" href="#">
-      <img src="/assets/icon.png" alt="" width="28" height="28" />
+  <header class="nav glass">
+    <a class="brand" href="/">
+      <img src="/assets/icon.png" width="26" height="26" alt="" />
       <span>ScreenshotSticky</span>
     </a>
-    <nav class="nav-links">
-      <a href="#features">Features</a>
-      <a href="#editors">Studios</a>
-      <a href="#shortcuts">Shortcuts</a>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="#region">Region capture</a>
+      <a href="#studios">Studios</a>
       <a href="#download">Download</a>
     </nav>
-    <a class="btn btn-sm btn-primary" href="https://github.com/johnmatveyev-lab/ScreenshotSticky/releases/latest" target="_blank" rel="noopener">Get for Mac</a>
+    <a class="btn" href="https://github.com/johnmatveyev-lab/ScreenshotSticky/releases/latest" target="_blank" rel="noopener">Get the app</a>
   </header>
 
   <main>
-    <!-- HERO -->
     <section class="hero">
-      <div class="hero-copy reveal">
-        <p class="eyebrow">Apple Silicon · macOS 14+</p>
-        <h1>
-          Capture once.<br />
-          <em>Drop anywhere.</em>
-        </h1>
+      <div class="hero-copy">
+        <p class="tag">macOS · Apple Silicon · Glass UI</p>
+        <h1>Capture that <em>stays put</em></h1>
         <p class="lede">
-          Screenshots and screen recordings that pin as living sticky tiles on the left edge of your display —
-          always on top, ready to drag into Slack, Mail, Notion, or open in a full Image & Video Studio.
+          Screenshots and recordings pin as frosted sticky tiles on the left of your screen —
+          always on top, drag anywhere. Box a region with <kbd>A</kbd> or <kbd>S</kbd>, then let go.
         </p>
-        <div class="hero-cta">
-          <a class="btn btn-primary btn-lg" href="https://github.com/johnmatveyev-lab/ScreenshotSticky/releases/tag/v1.1.0" target="_blank" rel="noopener">
-            Download for M1 / M2 / M3 / M4
-          </a>
-          <a class="btn btn-ghost btn-lg" href="https://github.com/johnmatveyev-lab/ScreenshotSticky" target="_blank" rel="noopener">
-            View on GitHub
-          </a>
+        <div class="cta-row">
+          <a class="btn btn-solid" href="https://github.com/johnmatveyev-lab/ScreenshotSticky/releases/download/v1.1.0/ScreenshotSticky-macOS-arm64.zip">Download for Mac</a>
+          <a class="btn" href="https://github.com/johnmatveyev-lab/ScreenshotSticky" target="_blank" rel="noopener">GitHub</a>
         </div>
-        <ul class="hero-meta">
-          <li>Free & open source</li>
-          <li>arm64 native</li>
-          <li>System audio recording</li>
-        </ul>
       </div>
 
-      <div class="hero-stage reveal delay-1" aria-hidden="true">
-        <div class="mac-frame">
-          <div class="mac-bar">
-            <span></span><span></span><span></span>
-            <p>Desktop</p>
+      <!-- Floating glass product mock -->
+      <div class="stage" aria-hidden="true">
+        <div class="glass window main-win">
+          <div class="win-bar">
+            <i></i><i></i><i></i>
+            <span>Workspace</span>
           </div>
-          <div class="mac-screen">
-            <div class="faux-app">
-              <div class="faux-sidebar"></div>
-              <div class="faux-content">
-                <div class="faux-line w60"></div>
-                <div class="faux-line w80"></div>
-                <div class="faux-line w40"></div>
-                <div class="faux-card"></div>
-              </div>
+          <div class="win-body">
+            <div class="fake-doc">
+              <div class="line w70"></div>
+              <div class="line w90"></div>
+              <div class="line w55"></div>
+              <div class="block"></div>
             </div>
-            <aside class="tile-rail">
-              <div class="tile tile-1">
-                <div class="tile-thumb t1"></div>
-                <span>Shot</span>
-              </div>
-              <div class="tile tile-2">
-                <div class="tile-thumb t2"></div>
-                <span>Video</span>
-              </div>
-              <div class="tile tile-3">
-                <div class="tile-thumb t3"></div>
-                <span>Shot</span>
-              </div>
-            </aside>
-            <div class="rec-badge">
-              <i></i> Recording 0:12
+          </div>
+        </div>
+
+        <aside class="glass rail">
+          <p class="rail-title">Sticky</p>
+          <button class="glass-btn primary">Screenshot</button>
+          <button class="glass-btn">Record</button>
+          <div class="mini-row">
+            <span class="glass-chip">A region</span>
+            <span class="glass-chip">S region</span>
+          </div>
+          <div class="glass tile">
+            <div class="thumb t1"></div>
+            <span>Shot</span>
+          </div>
+          <div class="glass tile">
+            <div class="thumb t2"></div>
+            <span>Video</span>
+          </div>
+        </aside>
+
+        <div class="glass marquee">
+          <span>286 × 164</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="how" class="section">
+      <h2>How it feels</h2>
+      <div class="cards">
+        <article class="glass card">
+          <h3>Sticky, not buried</h3>
+          <p>Every capture becomes a floating tile. Stack them. Drag into Slack, Mail, Figma. Double-click to edit.</p>
+        </article>
+        <article class="glass card">
+          <h3>Frosted chrome</h3>
+          <p>Transparent panels, real blur, rounded corners, hard black borders — the same language as the app itself.</p>
+        </article>
+        <article class="glass card">
+          <h3>Region-first power</h3>
+          <p>Don’t record the whole world. Draw a box. Capture only what matters — still or motion.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="region" class="section region">
+      <div class="glass panel wide">
+        <div class="region-grid">
+          <div>
+            <p class="tag">New</p>
+            <h2>Box it. Capture it.</h2>
+            <p class="lede tight">Two keys. One gesture. No menus.</p>
+            <ul class="keylist">
+              <li>
+                <div class="keys"><kbd>A</kbd><span>then drag</span></div>
+                <div>
+                  <strong>Region screenshot</strong>
+                  <p>Press A, click-drag a rectangle, release — instant PNG tile of that area.</p>
+                </div>
+              </li>
+              <li>
+                <div class="keys"><kbd>S</kbd><span>then drag</span></div>
+                <div>
+                  <strong>Region recording</strong>
+                  <p>Press S, draw the box, release — recording starts inside the selection with system audio when allowed.</p>
+                </div>
+              </li>
+              <li>
+                <div class="keys"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>Space</kbd></div>
+                <div>
+                  <strong>Full screen</strong>
+                  <p>Classic full-display screenshot. Toggle record with ⌃⌥↑. Hold ⌃⌥↓ to record.</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+          <div class="region-visual glass">
+            <div class="dim"></div>
+            <div class="box">
+              <span class="size">412 × 238</span>
             </div>
+            <p class="hint">Drag to select · release to capture · Esc cancel</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- LOGOS / STRIP -->
-    <section class="strip reveal">
-      <p>Built for people who ship — designers, engineers, founders, support</p>
-    </section>
-
-    <!-- FEATURES -->
-    <section id="features" class="section">
-      <div class="section-head reveal">
-        <p class="eyebrow">Workflow</p>
-        <h2>From capture to share in one motion</h2>
-        <p class="section-sub">No desktop clutter. No hunting Downloads. Your latest captures stay sticky until you use them.</p>
-      </div>
-
-      <div class="feature-grid">
-        <article class="feature-card reveal">
-          <div class="feature-icon">⌁</div>
-          <h3>Instant sticky tiles</h3>
-          <p>Every shot and clip pins to a floating left rail — stacked, always on top, drag-and-drop ready.</p>
-        </article>
-        <article class="feature-card reveal delay-1">
-          <div class="feature-icon">◎</div>
-          <h3>Screen + system audio</h3>
-          <p>Hold or toggle record with clean ScreenCaptureKit capture, including system audio when permitted.</p>
-        </article>
-        <article class="feature-card reveal delay-2">
-          <div class="feature-icon">✎</div>
+    <section id="studios" class="section">
+      <h2>Studios included</h2>
+      <div class="cards two">
+        <article class="glass card tall">
           <h3>Image Studio</h3>
-          <p>Annotate, crop, filter, auto-enhance, OCR labels, undo stack — double-click a tile to edit.</p>
+          <p>Pen, marker, shapes, arrows, crop, filters, adjustments, OCR labels, auto-enhance, undo, drag-and-drop.</p>
+          <div class="studio-preview image">
+            <div class="sp-rail"></div>
+            <div class="sp-canvas"><i></i><i class="b"></i></div>
+            <div class="sp-side"></div>
+          </div>
         </article>
-        <article class="feature-card reveal">
-          <div class="feature-icon">▶</div>
+        <article class="glass card tall">
           <h3>Video Studio</h3>
-          <p>Multi-clip timeline, split & reorder, AI captions, voiceover, text overlays, export to MP4.</p>
-        </article>
-        <article class="feature-card reveal delay-1">
-          <div class="feature-icon">⌘</div>
-          <h3>Global shortcuts</h3>
-          <p>⌃⌥ Space to shot · ⌃⌥ ↑ toggle record · hold ⌃⌥ ↓ — rebind everything in Settings.</p>
-        </article>
-        <article class="feature-card reveal delay-2">
-          <div class="feature-icon">◇</div>
-          <h3>Menu bar + Dock</h3>
-          <p>Always one click away. Capture from the menu bar without hunting windows.</p>
+          <p>Multi-clip timeline, split & trim, AI captions, voiceover, overlays, export MP4 with burn-in.</p>
+          <div class="studio-preview video">
+            <div class="sp-player"></div>
+            <div class="sp-clips"><i></i><i></i><i></i></div>
+          </div>
         </article>
       </div>
     </section>
 
-    <!-- EDITORS -->
-    <section id="editors" class="section editors">
-      <div class="section-head reveal">
-        <p class="eyebrow">Studios</p>
-        <h2>Editors that feel like the rest of your Mac</h2>
-      </div>
-
-      <div class="editor-panels">
-        <div class="editor-panel reveal">
-          <div class="panel-chrome">
-            <span></span><span></span><span></span>
-            <strong>Image Studio</strong>
-          </div>
-          <div class="panel-body image-studio">
-            <div class="studio-rail">
-              <i class="on"></i><i></i><i></i><i></i><i></i><i></i>
-            </div>
-            <div class="studio-canvas">
-              <div class="anno a1"></div>
-              <div class="anno a2"></div>
-              <div class="anno-label">Bug</div>
-            </div>
-            <div class="studio-side">
-              <div class="side-block"></div>
-              <div class="side-block short"></div>
-              <div class="side-chip">Auto Enhance</div>
-              <div class="side-chip">OCR Labels</div>
-            </div>
-          </div>
-          <ul class="panel-list">
-            <li>Pen, marker, shapes, arrows, step numbers</li>
-            <li>Filters, brightness / contrast / sat</li>
-            <li>AI auto-enhance &amp; on-device OCR suggestions</li>
-            <li>Drag-and-drop images onto the canvas</li>
-          </ul>
-        </div>
-
-        <div class="editor-panel reveal delay-1">
-          <div class="panel-chrome">
-            <span></span><span></span><span></span>
-            <strong>Video Studio</strong>
-          </div>
-          <div class="panel-body video-studio">
-            <div class="vs-preview">
-              <div class="vs-play"></div>
-              <div class="vs-caption">…and then we ship it</div>
-            </div>
-            <div class="vs-timeline">
-              <div class="clip c1">A</div>
-              <div class="clip c2">B</div>
-              <div class="clip c3">VO</div>
-            </div>
-          </div>
-          <ul class="panel-list">
-            <li>Multi-clip timeline, split, reorder, trim</li>
-            <li>AI captions via on-device Speech</li>
-            <li>Mic voiceover + script draft from captions</li>
-            <li>Export MP4 with burned-in text</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- SHORTCUTS -->
-    <section id="shortcuts" class="section">
-      <div class="shortcuts-wrap reveal">
+    <section id="download" class="section">
+      <div class="glass panel download">
         <div>
-          <p class="eyebrow">Keyboard</p>
-          <h2>Speed without the friction</h2>
-          <p class="section-sub">Carbon global hotkeys. Optional Accessibility for extras. Rebind anytime.</p>
-        </div>
-        <div class="keys">
-          <div class="key-row">
-            <span class="key-action">Screenshot</span>
-            <span class="keys-combo"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>Space</kbd></span>
+          <p class="tag">v1.1 · arm64</p>
+          <h2>Install on your M1 Max</h2>
+          <p class="lede tight">Unzip → Applications → right-click Open → enable Screen Recording.</p>
+          <div class="cta-row">
+            <a class="btn btn-solid" href="https://github.com/johnmatveyev-lab/ScreenshotSticky/releases/download/v1.1.0/ScreenshotSticky-macOS-arm64.zip">Download .zip</a>
+            <a class="btn" href="https://github.com/johnmatveyev-lab/ScreenshotSticky" target="_blank" rel="noopener">Source</a>
           </div>
-          <div class="key-row">
-            <span class="key-action">Toggle recording</span>
-            <span class="keys-combo"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>↑</kbd></span>
-          </div>
-          <div class="key-row">
-            <span class="key-action">Hold to record</span>
-            <span class="keys-combo"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>↓</kbd><span class="hold">hold</span></span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- DOWNLOAD -->
-    <section id="download" class="section download">
-      <div class="download-card reveal">
-        <div class="download-copy">
-          <p class="eyebrow">v1.1.0</p>
-          <h2>Ready for your other Mac</h2>
-          <p>
-            Prebuilt <strong>arm64</strong> app for M1 Max and every modern Apple Silicon Mac.
-            Unzip, drag to Applications, grant Screen Recording, go.
-          </p>
-          <div class="hero-cta">
-            <a class="btn btn-primary btn-lg" href="https://github.com/johnmatveyev-lab/ScreenshotSticky/releases/download/v1.1.0/ScreenshotSticky-macOS-arm64.zip">
-              Download .zip
-            </a>
-            <a class="btn btn-ghost btn-lg" href="https://github.com/johnmatveyev-lab/ScreenshotSticky" target="_blank" rel="noopener">
-              Source on GitHub
-            </a>
-          </div>
-          <pre class="install-snippet"><code>xattr -cr /Applications/ScreenshotSticky.app
+          <pre class="code"><code>xattr -cr /Applications/ScreenshotSticky.app
 open /Applications/ScreenshotSticky.app</code></pre>
         </div>
-        <div class="download-badge" aria-hidden="true">
-          <img src="/assets/icon.png" alt="" width="120" height="120" />
-          <p>ScreenshotSticky.app</p>
-          <span>macOS · arm64</span>
+        <div class="dl-icon">
+          <img src="/assets/icon.png" width="96" height="96" alt="ScreenshotSticky" />
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="footer">
-    <div class="footer-inner">
-      <a class="brand" href="#">
-        <img src="/assets/icon.png" alt="" width="22" height="22" />
-        <span>ScreenshotSticky</span>
-      </a>
-      <p>MIT License · Made for MacBook Pro workflows</p>
-      <div class="footer-links">
-        <a href="https://github.com/johnmatveyev-lab/ScreenshotSticky" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/johnmatveyev-lab/ScreenshotSticky/releases" target="_blank" rel="noopener">Releases</a>
-      </div>
+  <footer class="foot">
+    <div class="glass foot-inner">
+      <span>ScreenshotSticky · MIT</span>
+      <a href="https://github.com/johnmatveyev-lab/ScreenshotSticky" target="_blank" rel="noopener">GitHub</a>
     </div>
   </footer>
-
-  <script src="/script.js"></script>
 </body>
 </html>

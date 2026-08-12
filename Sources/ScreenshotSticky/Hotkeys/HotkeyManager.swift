@@ -13,10 +13,15 @@ final class HotkeyManager: @unchecked Sendable {
     var onRecordHoldStart: (() -> Void)?
     var onRecordHoldStop: (() -> Void)?
     var onRecordToggle: (() -> Void)?
+    /// Hold-free: press A → region screenshot selection. Press S → region record selection.
+    var onRegionScreenshot: (() -> Void)?
+    var onRegionRecord: (() -> Void)?
 
     private let lock = NSLock()
     private var globalMonitor: Any?
     private var localMonitor: Any?
+    private var regionKeyMonitor: Any?
+    private var regionKeyLocal: Any?
     private var holdRecordActive = false
     private var lastToggleTime: TimeInterval = 0
     private var lastScreenshotTime: TimeInterval = 0
@@ -48,15 +53,14 @@ final class HotkeyManager: @unchecked Sendable {
         carbonHotkeysRegistered =
             carbonShotRef != nil && carbonToggleRef != nil && carbonHoldRef != nil
 
-        // Backup monitors only if already trusted — never prompt for AX here
-        if AXIsProcessTrusted() {
-            installEventMonitors()
-        }
+        // Always install local monitors (work when app focused). Global if trusted.
+        installEventMonitors()
+        installRegionKeyMonitors()
 
         let monOK = globalMonitor != nil || localMonitor != nil
-        lastStatusMessage = "carbon=\(carbonHotkeysRegistered) monitors=\(monOK)"
+        lastStatusMessage = "carbon=\(carbonHotkeysRegistered) monitors=\(monOK) regionKeys=on"
         AppDelegate.writeLog(
-            "hotkeys \(lastStatusMessage) shot=\(shotBinding.displayString) hold=\(holdBinding.displayString) toggle=\(toggleBinding.displayString)"
+            "hotkeys \(lastStatusMessage) shot=\(shotBinding.displayString) hold=\(holdBinding.displayString) toggle=\(toggleBinding.displayString) A=regionShot S=regionRec"
         )
         PermissionsManager.shared.markHotkeysOperational(carbonHotkeysRegistered)
 
@@ -74,8 +78,12 @@ final class HotkeyManager: @unchecked Sendable {
         removeCarbonHotkeys()
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
+        if let regionKeyMonitor { NSEvent.removeMonitor(regionKeyMonitor) }
+        if let regionKeyLocal { NSEvent.removeMonitor(regionKeyLocal) }
         globalMonitor = nil
         localMonitor = nil
+        regionKeyMonitor = nil
+        regionKeyLocal = nil
         lock.lock()
         holdRecordActive = false
         lock.unlock()
@@ -210,6 +218,7 @@ final class HotkeyManager: @unchecked Sendable {
     // MARK: - NSEvent monitors (backup + hold release)
 
     private func installEventMonitors() {
+        // Always try global — works when Accessibility/Input Monitoring granted
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
             self?.handleNSEvent(event)
         }
@@ -218,7 +227,39 @@ final class HotkeyManager: @unchecked Sendable {
             return event
         }
         if globalMonitor == nil {
-            AppDelegate.writeLog("global key monitor nil (grant Accessibility for global shortcuts when app is in background)")
+            AppDelegate.writeLog("global key monitor nil (grant Accessibility for background shortcuts)")
+        }
+    }
+
+    /// A = region screenshot, S = region record (no modifiers, ignore repeats).
+    private func installRegionKeyMonitors() {
+        let handler: (NSEvent) -> Void = { [weak self] event in
+            guard let self else { return }
+            guard event.type == .keyDown, !event.isARepeat else { return }
+            let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard mods.isEmpty else { return }
+            // Skip when typing in a text field of our app
+            if let first = NSApp.keyWindow?.firstResponder {
+                let name = String(describing: type(of: first))
+                if name.contains("Text") || name.contains("Field") || name.contains("Editor") {
+                    return
+                }
+            }
+            switch Int(event.keyCode) {
+            case kVK_ANSI_A:
+                DispatchQueue.main.async { self.onRegionScreenshot?() }
+            case kVK_ANSI_S:
+                DispatchQueue.main.async { self.onRegionRecord?() }
+            default:
+                break
+            }
+        }
+        regionKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { handler($0) }
+        regionKeyLocal = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            handler(event)
+            // Don't swallow S/A for text — only when no mods; still pass through for typing
+            // Actually if we fire region select, still return event so other apps get it
+            return event
         }
     }
 

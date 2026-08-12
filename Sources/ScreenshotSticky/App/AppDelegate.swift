@@ -29,6 +29,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             tiles.onToggleRecord = { [weak self] in
                 Task { @MainActor in await self?.toggleRecording() }
             }
+            tiles.onRegionShot = { [weak self] in
+                Task { @MainActor in self?.beginRegionSelect(.screenshot) }
+            }
+            tiles.onRegionRec = { [weak self] in
+                Task { @MainActor in self?.beginRegionSelect(.record) }
+            }
             tiles.onSetup = { [weak self] in
                 Task { @MainActor in self?.showOnboarding() }
             }
@@ -196,6 +202,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(rec)
 
         menu.addItem(NSMenuItem.separator())
+        menu.addItem(withTitle: "Region Screenshot  (A then drag)", action: #selector(menuRegionShot), keyEquivalent: "")
+        menu.addItem(withTitle: "Region Record  (S then drag)", action: #selector(menuRegionRec), keyEquivalent: "")
+        menu.addItem(NSMenuItem.separator())
         menu.addItem(withTitle: "Show Control Strip", action: #selector(menuShowStrip), keyEquivalent: "")
         menu.addItem(withTitle: "Setup & Permissions…", action: #selector(menuOnboarding), keyEquivalent: "")
         menu.addItem(withTitle: "Settings…", action: #selector(menuSettings), keyEquivalent: ",")
@@ -249,6 +258,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func menuScreenshot() { Task { @MainActor in await takeScreenshot() } }
     @objc private func menuToggleRecord() { Task { @MainActor in await toggleRecording() } }
+    @objc private func menuRegionShot() { Task { @MainActor in beginRegionSelect(.screenshot) } }
+    @objc private func menuRegionRec() { Task { @MainActor in beginRegionSelect(.record) } }
     @objc private func menuClearTiles() { Task { @MainActor in TileStore.shared.removeAll() } }
     @objc private func menuSettings() { Task { @MainActor in TilePanelController.shared.showSettings() } }
     @objc private func menuOnboarding() { Task { @MainActor in showOnboarding() } }
@@ -267,7 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let shot = AppSettings.shared.binding(for: .screenshot).displayString
             let toggle = AppSettings.shared.binding(for: .recordToggle).displayString
             let hold = AppSettings.shared.binding(for: .recordHold).displayString
-            alert.informativeText = "Fast screenshots & recordings as sticky tiles.\n\nShortcuts:\n\(shot) — screenshot\n\(toggle) — toggle record\nHold \(hold) — hold to record\n\nVersion 1.0.0"
+            alert.informativeText = "Fast screenshots & recordings as sticky tiles.\n\nShortcuts:\nA then drag — region screenshot\nS then drag — region record\n\(shot) — full screenshot\n\(toggle) — toggle full record\nHold \(hold) — hold to record\n\nVersion 1.2.0"
             alert.alertStyle = .informational
             alert.runModal()
         }
@@ -299,6 +310,67 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         hk.onRecordToggle = { [weak self] in
             Task { @MainActor in await self?.toggleRecording() }
+        }
+        hk.onRegionScreenshot = { [weak self] in
+            Task { @MainActor in self?.beginRegionSelect(.screenshot) }
+        }
+        hk.onRegionRecord = { [weak self] in
+            Task { @MainActor in self?.beginRegionSelect(.record) }
+        }
+
+        let region = RegionSelectionController.shared
+        region.onComplete = { [weak self] mode, rect in
+            Task { @MainActor in
+                await self?.handleRegionComplete(mode: mode, rect: rect)
+            }
+        }
+    }
+
+    @MainActor
+    private func beginRegionSelect(_ mode: RegionCaptureMode) {
+        guard !RegionSelectionController.shared.isSelecting else { return }
+        // Hide sticky strip while selecting so it doesn't sit under the marquee
+        RegionSelectionController.shared.begin(mode: mode)
+    }
+
+    @MainActor
+    private func handleRegionComplete(mode: RegionCaptureMode, rect: CGRect) async {
+        switch mode {
+        case .screenshot:
+            await takeRegionScreenshot(rect)
+        case .record:
+            await startRegionRecording(rect)
+        }
+    }
+
+    @MainActor
+    private func takeRegionScreenshot(_ rect: CGRect) async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let url = try await ScreenshotCapture.shared.captureRegion(rect)
+            TileStore.shared.addScreenshot(url: url)
+            TilePanelController.shared.relayout()
+            flashFeedback()
+            Self.writeLog("region screenshot ok \(url.lastPathComponent)")
+        } catch {
+            Self.writeLog("region screenshot fail \(error.localizedDescription)")
+            showAlert(title: "Region screenshot failed", message: error.localizedDescription)
+        }
+    }
+
+    @MainActor
+    private func startRegionRecording(_ rect: CGRect) async {
+        guard !ScreenRecorder.shared.isRecording else { return }
+        do {
+            try await ScreenRecorder.shared.start(region: rect)
+            refreshStatusItem()
+            TilePanelController.shared.relayout()
+            Self.writeLog("region record start")
+        } catch {
+            Self.writeLog("region record fail \(error.localizedDescription)")
+            showAlert(title: "Region recording failed", message: error.localizedDescription)
         }
     }
 

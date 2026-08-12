@@ -14,6 +14,8 @@ final class TilePanelController: NSObject {
     /// Wired by AppDelegate after creation.
     var onScreenshot: (() -> Void)?
     var onToggleRecord: (() -> Void)?
+    var onRegionShot: (() -> Void)?
+    var onRegionRec: (() -> Void)?
     var onSetup: (() -> Void)?
 
     private override init() {
@@ -33,6 +35,8 @@ final class TilePanelController: NSObject {
             perms: PermissionsManager.shared,
             onScreenshot: { [weak self] in self?.onScreenshot?() },
             onToggleRecord: { [weak self] in self?.onToggleRecord?() },
+            onRegionShot: { [weak self] in self?.onRegionShot?() },
+            onRegionRec: { [weak self] in self?.onRegionRec?() },
             onSingleClick: { [weak self] item in self?.showPreview(item) },
             onDoubleClick: { [weak self] item in self?.openEditor(item) },
             onDismiss: { item in TileStore.shared.remove(item) },
@@ -60,6 +64,7 @@ final class TilePanelController: NSObject {
         panel.becomesKeyOnlyIfNeeded = true
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
+        // Transparent window; SwiftUI draws frosted glass + black border
         panel.contentView = hosting
         panel.isMovableByWindowBackground = true
         panel.ignoresMouseEvents = false

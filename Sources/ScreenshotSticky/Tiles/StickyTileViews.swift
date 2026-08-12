@@ -159,16 +159,16 @@ struct StickyTileCard: View {
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
-                .background(Color(nsColor: .controlBackgroundColor).opacity(0.9))
+                .background(.ultraThinMaterial)
             }
             .frame(width: width)
-            .background(Color(nsColor: .windowBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(.ultraThinMaterial)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(isHovering ? 0.25 : 0.08), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.black, lineWidth: 1.25)
             )
-            .shadow(color: .black.opacity(0.22), radius: isHovering ? 10 : 6, y: 3)
+            .shadow(color: .black.opacity(0.35), radius: isHovering ? 12 : 8, y: 4)
             .scaleEffect(isHovering ? 1.02 : 1.0)
             .animation(.easeOut(duration: 0.12), value: isHovering)
 

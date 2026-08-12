@@ -1,8 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Always-visible left-edge HUD: capture buttons + sticky tiles.
-/// Works without Accessibility / hotkeys — click the buttons.
+/// Always-visible left-edge HUD: frosted glass, black border, rounded corners.
 struct ControlStripView: View {
     @ObservedObject var store: TileStore
     @ObservedObject var settings: AppSettings
@@ -11,6 +10,8 @@ struct ControlStripView: View {
 
     var onScreenshot: () -> Void
     var onToggleRecord: () -> Void
+    var onRegionShot: () -> Void
+    var onRegionRec: () -> Void
     var onSingleClick: (CaptureItem) -> Void
     var onDoubleClick: (CaptureItem) -> Void
     var onDismiss: (CaptureItem) -> Void
@@ -22,34 +23,30 @@ struct ControlStripView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Always-visible action buttons
             VStack(spacing: 8) {
                 Text("Sticky")
                     .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary.opacity(0.85))
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                Button(action: onScreenshot) {
-                    Label("Screenshot", systemImage: "camera.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .help("Capture full screen")
+                glassButton(title: "Screenshot", systemImage: "camera.fill", prominent: true, action: onScreenshot)
+                    .help("Full screen · or press A then drag a box")
 
-                Button(action: onToggleRecord) {
-                    Label(
-                        recorder.isRecording
-                            ? "Stop \(Self.fmt(recorder.recordingDuration))"
-                            : "Record",
-                        systemImage: recorder.isRecording ? "stop.fill" : "record.circle"
-                    )
-                    .frame(maxWidth: .infinity)
+                glassButton(
+                    title: recorder.isRecording
+                        ? "Stop \(Self.fmt(recorder.recordingDuration))"
+                        : "Record",
+                    systemImage: recorder.isRecording ? "stop.fill" : "record.circle",
+                    prominent: false,
+                    destructive: recorder.isRecording,
+                    action: onToggleRecord
+                )
+                .help("Full screen record · or press S then drag a box")
+
+                HStack(spacing: 6) {
+                    miniGlassButton("A region", systemImage: "viewfinder") { onRegionShot() }
+                    miniGlassButton("S region", systemImage: "record.circle") { onRegionRec() }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .tint(recorder.isRecording ? .red : nil)
-                .help(recorder.isRecording ? "Stop recording" : "Start screen + system audio recording")
 
                 if recorder.isRecording {
                     HStack(spacing: 6) {
@@ -61,7 +58,6 @@ struct ControlStripView: View {
                     }
                 }
 
-                // Only nag about Screen Recording — Accessibility is optional (Carbon hotkeys work without it)
                 if !perms.screenRecordingGranted {
                     Button(action: onSetup) {
                         HStack(spacing: 4) {
@@ -71,15 +67,23 @@ struct ControlStripView: View {
                                 .font(.caption.weight(.semibold))
                         }
                         .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.plain)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(Color.orange.opacity(0.12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(Color.black, lineWidth: 1)
+                            )
+                    )
                 }
 
                 HStack {
-                    Text("⌃⌥Space · ⌃⌥↑ rec")
+                    Text("A drag · S drag · ⌃⌥Space")
                         .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                     Spacer()
                     if !store.items.isEmpty {
                         Button(action: onClearAll) {
@@ -92,15 +96,9 @@ struct ControlStripView: View {
                 }
             }
             .padding(padding)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor).opacity(0.92))
-            )
-            .padding(.horizontal, 4)
-            .padding(.top, 4)
 
-            // Tiles
             if !store.items.isEmpty {
+                Divider().background(Color.black.opacity(0.4))
                 ScrollView(.vertical, showsIndicators: false) {
                     LazyVStack(spacing: spacing) {
                         ForEach(Array(store.items.enumerated()), id: \.element.id) { index, item in
@@ -119,7 +117,7 @@ struct ControlStripView: View {
                     .padding(.vertical, 8)
                 }
             } else {
-                Text("Captures appear here.\nDrag tiles into any app.")
+                Text("Captures appear here.\nA = box shot · S = box rec")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -131,14 +129,59 @@ struct ControlStripView: View {
         }
         .frame(width: settings.tileWidth + padding * 2 + 16)
         .background(
-            VisualEffectView(material: .hudWindow, blendingMode: .behindWindow)
+            GlassBackgroundNSView(corner: GlassStyle.corner)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: GlassStyle.corner, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+            RoundedRectangle(cornerRadius: GlassStyle.corner, style: .continuous)
+                .strokeBorder(Color.black, lineWidth: GlassStyle.borderWidth)
         )
-        .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
+        .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
+    }
+
+    private func glassButton(
+        title: String,
+        systemImage: String,
+        prominent: Bool,
+        destructive: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.system(size: 12, weight: .semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+                .foregroundStyle(prominent || destructive ? Color.white : Color.primary)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(destructive ? Color.red.opacity(0.85) : prominent ? Color.accentColor.opacity(0.9) : Color.white.opacity(0.1))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.black, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func miniGlassButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Image(systemName: systemImage)
+                Text(title).font(.system(size: 9, weight: .semibold))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(Color.white.opacity(0.08))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(Color.black, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     private static func fmt(_ t: TimeInterval) -> String {

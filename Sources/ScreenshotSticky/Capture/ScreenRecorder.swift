@@ -46,6 +46,11 @@ final class ScreenRecorder: NSObject, ObservableObject {
     }
 
     func start() async throws {
+        try await start(region: nil)
+    }
+
+    /// Start recording full display, or a global Cocoa-coordinate region.
+    func start(region: CGRect?) async throws {
         guard !isRecording else { return }
 
         let content: SCShareableContent
@@ -54,7 +59,6 @@ final class ScreenRecorder: NSObject, ObservableObject {
         } catch {
             let ns = error as NSError
             AppDelegate.writeLog("record content fail domain=\(ns.domain) code=\(ns.code) \(error.localizedDescription)")
-            // Only call it permission if TCC preflight is false AND error looks like denial
             if !PermissionsManager.preflightScreenCapture() {
                 throw CaptureError.permissionDenied
             }
@@ -68,7 +72,7 @@ final class ScreenRecorder: NSObject, ObservableObject {
         }
 
         AppSettings.shared.ensureDirectories()
-        let name = ScreenshotCapture.timestampedName(prefix: "Recording", ext: "mp4")
+        let name = ScreenshotCapture.timestampedName(prefix: region == nil ? "Recording" : "Recording_region", ext: "mp4")
         let url = AppSettings.shared.videoDirectory.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: url.path) {
             try? FileManager.default.removeItem(at: url)
@@ -76,19 +80,24 @@ final class ScreenRecorder: NSObject, ObservableObject {
         outputURL = url
 
         let filter = SCContentFilter(display: display, excludingWindows: [])
+        let scale = CGFloat(max(filter.pointPixelScale, 1))
 
-        // Prefer display pixel size; fall back to filter geometry
         var width = display.width
         var height = display.height
         if width < 2 || height < 2 {
-            let scale = max(filter.pointPixelScale, 1)
-            width = max(2, Int(filter.contentRect.width * CGFloat(scale)))
-            height = max(2, Int(filter.contentRect.height * CGFloat(scale)))
+            width = max(2, Int(filter.contentRect.width * scale))
+            height = max(2, Int(filter.contentRect.height * scale))
+        }
+
+        let config = SCStreamConfiguration()
+        if let region, let source = ScreenshotCapture.displayLocalRect(global: region, display: display, scale: scale) {
+            config.sourceRect = source
+            width = max(2, Int(source.width * scale))
+            height = max(2, Int(source.height * scale))
         }
         width &= ~1
         height &= ~1
 
-        let config = SCStreamConfiguration()
         config.width = width
         config.height = height
         config.minimumFrameInterval = CMTime(value: 1, timescale: 30)
