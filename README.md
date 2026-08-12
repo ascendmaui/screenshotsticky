@@ -1,5 +1,8 @@
 # ScreenshotSticky
 
+**Website:** [screenshotsticky.vercel.app](https://screenshotsticky.vercel.app)
+
+
 Fast **screenshots** and **screen recordings** for macOS that pin as always-on-top sticky tiles on the left edge of your screen — drag them into Slack, Mail, Finder, or open them to edit.
 
 **Architecture:** Apple Silicon (`arm64`) — MacBook Pro M1 / M1 Max / M2 / M3 / M4, etc.

@@ -11,3 +11,4 @@ DerivedData/
 # Local release artifacts (published via GitHub Releases)
 releases/*.zip
 releases/*.dmg
+website/.vercel
