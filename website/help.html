@@ -58,19 +58,19 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5"/></svg>
               Quick start guide
             </a>
-            <a href="/start">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v5h5"/></svg>
-              Quick start guide
+            <a href="/download">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v12m0 0-4-4m4 4 4-4"/><path d="M5 19h14"/></svg>
+              Download for Mac
             </a>
             <div class="faq-item">
-              <button type="button" class="faq-toggle">
+              <button type="button" class="faq-toggle" aria-expanded="false">
                 How do hotkeys work?
                 <span class="plus">+</span>
               </button>
               <p class="faq-body">Press A, then drag to capture a screenshot region. Press S, then drag to start a region recording. Full-screen capture uses Control-Option-Space. Rebind anything in Settings → Shortcuts.</p>
             </div>
             <div class="faq-item">
-              <button type="button" class="faq-toggle">
+              <button type="button" class="faq-toggle" aria-expanded="false">
                 Where are my sticky tiles?
                 <span class="plus">+</span>
               </button>
@@ -82,10 +82,10 @@
         <article class="card glass searchable">
           <h3>Contact support</h3>
           <form class="contact-row" id="contact-form">
-            <textarea name="message" placeholder="Email us" required></textarea>
+            <textarea name="message" placeholder="How can we help?" required></textarea>
             <div class="side-btns">
-              <a href="https://github.com/johnmatveyev-lab/ScreenshotSticky/issues" target="_blank" rel="noopener">Discord</a>
-              <a href="https://github.com/johnmatveyev-lab/ScreenshotSticky" target="_blank" rel="noopener">GitHub</a>
+              <button class="btn-black" type="submit">Send</button>
+              <a href="https://github.com/johnmatveyev-lab/ScreenshotSticky/issues" target="_blank" rel="noopener">GitHub Issues</a>
             </div>
           </form>
           <p class="note" id="contact-note">Thanks — open a GitHub issue for the fastest reply, or download the app to keep capturing.</p>
@@ -94,7 +94,7 @@
         <article class="card glass searchable">
           <h3>System requirements</h3>
           <ul class="req-list">
-            <li>macOS 13.0+ or Windows 10/11</li>
+            <li>macOS 14+ on Apple Silicon (M1 or later)</li>
             <li>4 GB RAM minimum</li>
             <li>100 MB disk space</li>
           </ul>
@@ -106,8 +106,8 @@
             <span class="keycap">A</span>
             <span class="keycap">S</span>
             <div>
-              <p><strong>Screenshot</strong></p>
-              <p>Record</p>
+              <p><strong>A</strong> — region screenshot</p>
+              <p><strong>S</strong> — region recording</p>
             </div>
           </div>
         </article>
@@ -117,7 +117,7 @@
     <div class="statusbar glass">
       <span>✦ Version 1.2.0</span>
       <span class="div"></span>
-      <a href="https://screenshotsticky.vercel.app">screenshotsticky.com
+      <a href="/">screenshotsticky.com
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 6H6v12h12v-4"/><path d="M12 12l7-7M14 5h5v5"/></svg>
       </a>
     </div>
@@ -127,7 +127,12 @@
         ScreenshotSticky
         <span class="tagline">Capture. Pin. Create. Share.</span>
       </div>
-      <span>© 2024 ScreenshotSticky. All rights reserved.</span>
+      <nav>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/help">Support</a>
+      </nav>
+      <span>© 2026 ScreenshotSticky. All rights reserved.</span>
     </footer>
   </div>
   <script src="/script.js"></script>
