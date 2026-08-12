@@ -1,0 +1,13 @@
+.build/
+.swiftpm/
+dist/
+*.xcodeproj/
+.DS_Store
+*.swp
+*~
+.idea/
+xcuserdata/
+DerivedData/
+# Local release artifacts (published via GitHub Releases)
+releases/*.zip
+releases/*.dmg
