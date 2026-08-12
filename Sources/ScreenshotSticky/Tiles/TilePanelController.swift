@@ -165,7 +165,8 @@ final class TilePanelController: NSObject {
         let window = NSWindow(contentViewController: hosting)
         window.title = "Edit — \(item.displayName)"
         window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
-        window.setContentSize(NSSize(width: 1000, height: 700))
+        window.setContentSize(NSSize(width: 1180, height: 780))
+        window.minSize = NSSize(width: 900, height: 600)
         window.center()
         window.isReleasedWhenClosed = false
         window.makeKeyAndOrderFront(nil)
@@ -185,9 +186,10 @@ final class TilePanelController: NSObject {
         )
         let hosting = NSHostingController(rootView: view)
         let window = NSWindow(contentViewController: hosting)
-        window.title = "Edit Video — \(item.displayName)"
+        window.title = "Video Studio — \(item.displayName)"
         window.styleMask = [.titled, .closable, .resizable, .miniaturizable]
-        window.setContentSize(NSSize(width: 1040, height: 720))
+        window.setContentSize(NSSize(width: 1280, height: 860))
+        window.minSize = NSSize(width: 960, height: 680)
         window.center()
         window.isReleasedWhenClosed = false
         window.makeKeyAndOrderFront(nil)

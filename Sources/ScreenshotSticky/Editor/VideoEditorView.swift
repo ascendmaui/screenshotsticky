@@ -2,6 +2,47 @@ import SwiftUI
 import AVFoundation
 import AppKit
 import UniformTypeIdentifiers
+import AVKit
+
+// MARK: - Models
+
+struct TimelineClip: Identifiable, Equatable {
+    let id: UUID
+    var url: URL
+    var name: String
+    var inPoint: Double
+    var outPoint: Double
+    var duration: Double
+
+    var usableDuration: Double { max(0.05, outPoint - inPoint) }
+
+    init(id: UUID = UUID(), url: URL, name: String? = nil, inPoint: Double = 0, outPoint: Double? = nil, duration: Double) {
+        self.id = id
+        self.url = url
+        self.name = name ?? url.lastPathComponent
+        self.inPoint = inPoint
+        self.outPoint = outPoint ?? duration
+        self.duration = duration
+    }
+}
+
+struct TextOverlay: Identifiable, Equatable {
+    let id: UUID
+    var text: String
+    var start: Double
+    var duration: Double
+    var position: UnitPoint
+
+    init(id: UUID = UUID(), text: String, start: Double, duration: Double = 2.5, position: UnitPoint = .bottom) {
+        self.id = id
+        self.text = text
+        self.start = start
+        self.duration = duration
+        self.position = position
+    }
+}
+
+// MARK: - Editor
 
 struct VideoEditorView: View {
     let item: CaptureItem
@@ -9,159 +50,377 @@ struct VideoEditorView: View {
     var onCancel: () -> Void
 
     @State private var player: AVPlayer?
+    @State private var clips: [TimelineClip] = []
+    @State private var selectedClipID: UUID?
+    @State private var captions: [TimedCaption] = []
+    @State private var overlays: [TextOverlay] = []
     @State private var duration: Double = 0
-    @State private var trimStart: Double = 0
-    @State private var trimEnd: Double = 0
     @State private var currentTime: Double = 0
-    @State private var splitPoints: [Double] = []
-    @State private var appendURLs: [URL] = []
-    @State private var overlayText = ""
-    @State private var overlayTime: Double = 0
     @State private var isExporting = false
+    @State private var isTranscribing = false
     @State private var statusMessage = ""
     @State private var timeObserver: Any?
+    @State private var isDropTargeted = false
+    @State private var overlayDraft = "Title"
+    @State private var overlayStart: Double = 0
+    @State private var captionDraft = ""
+    @State private var voiceoverURL: URL?
+    @State private var isRecordingVO = false
+    @State private var audioRecorder: AVAudioRecorder?
+    @State private var includeCaptionsInExport = true
+    @State private var includeVoiceover = true
+    @State private var scriptDraft = ""
+
+    private var timelineDuration: Double {
+        clips.reduce(0) { $0 + $1.usableDuration }
+    }
+
+    private var selectedClip: TimelineClip? {
+        clips.first { $0.id == selectedClipID }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            toolbar
+            topBar
             Divider()
-            if let player {
-                SafeVideoPlayerView(player: player)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 380)
-            } else {
-                ProgressView("Loading video…")
-                    .frame(maxWidth: .infinity, maxHeight: 380)
+            HStack(spacing: 0) {
+                // Preview + timeline
+                VStack(spacing: 0) {
+                    preview
+                    Divider()
+                    timeline
+                }
+                Divider()
+                inspector
+                    .frame(width: EditorTheme.sidebarWidth + 20)
             }
-            Divider()
-            controls
             Divider()
             bottomBar
         }
+        .background(EditorTheme.canvasBackground)
         .onAppear { setup() }
         .onDisappear { teardown() }
+        .onDrop(of: [.fileURL, .movie, .mpeg4Movie, .quickTimeMovie, .audio], isTargeted: $isDropTargeted) { providers in
+            handleDrop(providers)
+        }
+        .overlay {
+            if isDropTargeted { DropOverlay(message: "Drop video or audio clips") }
+        }
     }
 
-    private var toolbar: some View {
-        HStack {
-            Label("Video Editor", systemImage: "film")
+    // MARK: Top
+
+    private var topBar: some View {
+        HStack(spacing: 12) {
+            Label("Video Studio", systemImage: "film.stack")
                 .font(.headline)
-            Spacer()
-            if isExporting {
+            if isExporting || isTranscribing {
                 ProgressView().controlSize(.small)
-                Text("Exporting…").font(.caption).foregroundStyle(.secondary)
-            } else if !statusMessage.isEmpty {
-                Text(statusMessage).font(.caption).foregroundStyle(.secondary)
+            }
+            if !statusMessage.isEmpty {
+                Text(statusMessage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Button { seek(to: max(0, currentTime - 1)) } label: { Image(systemName: "gobackward.1") }
+            Button {
+                if player?.timeControlStatus == .playing { player?.pause() } else { player?.play() }
+            } label: {
+                Image(systemName: player?.timeControlStatus == .playing ? "pause.fill" : "play.fill")
+            }
+            Button { seek(to: min(timelineDuration, currentTime + 1)) } label: { Image(systemName: "goforward.1") }
+            Text("\(format(currentTime)) / \(format(timelineDuration))")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 90, alignment: .trailing)
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(EditorTheme.panelBackground)
+    }
+
+    // MARK: Preview
+
+    private var preview: some View {
+        ZStack {
+            Color.black.opacity(0.9)
+            if let player {
+                SafeVideoPlayerView(player: player)
+            } else {
+                ProgressView("Loading…").tint(.white)
+            }
+            // Live caption preview
+            if let cap = captions.first(where: { currentTime >= $0.start && currentTime <= $0.end }) {
+                VStack {
+                    Spacer()
+                    Text(cap.text)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .shadow(radius: 2)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+                        .padding(.bottom, 24)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 360)
+    }
+
+    // MARK: Timeline
+
+    private var timeline: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Timeline").font(.subheadline.weight(.semibold))
+                Spacer()
+                Button { addClipsFromPicker() } label: { Label("Add Clip", systemImage: "plus") }
+                Button { splitAtPlayhead() } label: { Label("Split", systemImage: "scissors") }
+                Button(role: .destructive) { deleteSelectedClip() } label: { Label("Delete", systemImage: "trash") }
+                    .disabled(selectedClipID == nil)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+
+            ScrollView(.horizontal, showsIndicators: true) {
+                HStack(spacing: 6) {
+                    ForEach(clips) { clip in
+                        clipBlock(clip)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .frame(height: 72)
+
+            // Playhead scrubber across full composition duration
+            VStack(alignment: .leading, spacing: 4) {
+                Slider(
+                    value: Binding(
+                        get: { currentTime },
+                        set: { seek(to: $0) }
+                    ),
+                    in: 0...max(timelineDuration, 0.1)
+                )
+                if let clip = selectedClip {
+                    Text("Selected: \(clip.name)  in \(format(clip.inPoint)) → \(format(clip.outPoint))")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    HStack {
+                        Text("In")
+                        Slider(
+                            value: Binding(
+                                get: { clip.inPoint },
+                                set: { v in updateSelectedClip { $0.inPoint = min(v, $0.outPoint - 0.05) } }
+                            ),
+                            in: 0...max(clip.duration, 0.1)
+                        )
+                        Text("Out")
+                        Slider(
+                            value: Binding(
+                                get: { clip.outPoint },
+                                set: { v in updateSelectedClip { $0.outPoint = max(v, $0.inPoint + 0.05) } }
+                            ),
+                            in: 0...max(clip.duration, 0.1)
+                        )
+                    }
+                }
             }
         }
         .padding(12)
+        .background(EditorTheme.panelBackground)
     }
 
-    private var controls: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            // Timeline / trim
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Trim").font(.subheadline.weight(.semibold))
-                HStack {
-                    Text(format(trimStart)).monospacedDigit().font(.caption)
-                    Slider(value: $trimStart, in: 0...max(trimEnd, 0.1))
-                        .onChange(of: trimStart) { _, v in
-                            if v > trimEnd { trimStart = trimEnd }
-                            seek(to: v)
-                        }
-                    Text(format(trimEnd)).monospacedDigit().font(.caption)
+    private func clipBlock(_ clip: TimelineClip) -> some View {
+        let selected = clip.id == selectedClipID
+        let width = max(64, CGFloat(clip.usableDuration) * 36)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(clip.name)
+                .font(.system(size: 10, weight: .semibold))
+                .lineLimit(1)
+            Text(format(clip.usableDuration))
+                .font(.system(size: 9, design: .monospaced))
+                .foregroundStyle(.secondary)
+        }
+        .padding(8)
+        .frame(width: width, height: 56, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(selected ? Color.accentColor.opacity(0.25) : Color.primary.opacity(0.08))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.1), lineWidth: selected ? 2 : 1)
+        )
+        .onTapGesture { selectedClipID = clip.id }
+        .contextMenu {
+            Button("Move Left") { moveClip(clip.id, dir: -1) }
+            Button("Move Right") { moveClip(clip.id, dir: 1) }
+            Button("Delete", role: .destructive) {
+                clips.removeAll { $0.id == clip.id }
+                if selectedClipID == clip.id { selectedClipID = clips.first?.id }
+            }
+        }
+    }
+
+    // MARK: Inspector
+
+    private var inspector: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                EditorSectionHeader(title: "Clips")
+                Text("\(clips.count) clip(s) · \(format(timelineDuration)) total")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button {
+                    addClipsFromPicker()
+                } label: {
+                    Label("Import Video…", systemImage: "plus.rectangle.on.folder")
+                        .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.bordered)
+
+                EditorSectionHeader(title: "Captions")
                 HStack {
-                    Text("End")
-                    Slider(value: $trimEnd, in: max(trimStart, 0.1)...max(duration, 0.2))
-                        .onChange(of: trimEnd) { _, v in
-                            if v < trimStart { trimEnd = trimStart }
-                        }
+                    Button {
+                        Task { await autoCaption() }
+                    } label: {
+                        Label(isTranscribing ? "Transcribing…" : "AI Captions", systemImage: "text.bubble")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isTranscribing)
                 }
-                Text("Playhead: \(format(currentTime)) / \(format(duration))")
+                Toggle("Burn captions on export", isOn: $includeCaptionsInExport)
+                HStack {
+                    TextField("Caption text", text: $captionDraft)
+                        .textFieldStyle(.roundedBorder)
+                    Button("Add") {
+                        guard !captionDraft.isEmpty else { return }
+                        captions.append(TimedCaption(
+                            id: UUID(),
+                            start: currentTime,
+                            end: currentTime + 2.5,
+                            text: captionDraft
+                        ))
+                        captionDraft = ""
+                    }
+                }
+                ForEach(captions.prefix(12)) { cap in
+                    HStack {
+                        Text("\(format(cap.start))")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                        Text(cap.text).font(.caption).lineLimit(2)
+                        Spacer()
+                        Button(role: .destructive) {
+                            captions.removeAll { $0.id == cap.id }
+                        } label: { Image(systemName: "xmark.circle") }
+                        .buttonStyle(.borderless)
+                    }
+                }
+                if captions.count > 12 {
+                    Text("+\(captions.count - 12) more…").font(.caption2).foregroundStyle(.secondary)
+                }
+
+                EditorSectionHeader(title: "Text overlays")
+                TextField("Overlay text", text: $overlayDraft)
+                    .textFieldStyle(.roundedBorder)
+                Button("Add at Playhead") {
+                    overlays.append(TextOverlay(text: overlayDraft, start: currentTime))
+                    statusMessage = "Overlay added"
+                }
+                .buttonStyle(.bordered)
+                .frame(maxWidth: .infinity)
+
+                EditorSectionHeader(title: "Voiceover")
+                HStack {
+                    Button {
+                        toggleVoiceover()
+                    } label: {
+                        Label(
+                            isRecordingVO ? "Stop VO" : "Record VO",
+                            systemImage: isRecordingVO ? "stop.circle.fill" : "mic.circle.fill"
+                        )
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(isRecordingVO ? .red : nil)
+                }
+                if voiceoverURL != nil {
+                    Label("Voiceover attached", systemImage: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                    Toggle("Mix voiceover on export", isOn: $includeVoiceover)
+                    Button("Clear VO", role: .destructive) { voiceoverURL = nil }
+                        .buttonStyle(.bordered)
+                }
+                TextField("AI script draft", text: $scriptDraft, axis: .vertical)
+                    .lineLimit(3...6)
+                    .textFieldStyle(.roundedBorder)
+                Button("Draft Script from Captions") {
+                    scriptDraft = AIAssist.draftVoiceoverScript(from: captions)
+                }
+                .buttonStyle(.bordered)
+                .frame(maxWidth: .infinity)
+
+                EditorSectionHeader(title: "Export")
+                Text("Exports a single MP4 with ordered clips, optional captions & voiceover.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
-
-            // Split
-            HStack {
-                Button("Add Split at Playhead") {
-                    let t = currentTime
-                    if t > trimStart && t < trimEnd, !splitPoints.contains(where: { abs($0 - t) < 0.05 }) {
-                        splitPoints.append(t)
-                        splitPoints.sort()
-                    }
-                }
-                if !splitPoints.isEmpty {
-                    Text("Splits: " + splitPoints.map { format($0) }.joined(separator: ", "))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Button("Clear Splits") { splitPoints.removeAll() }
-                }
-            }
-
-            // Append clips
-            HStack {
-                Button("Append Clip…") { pickAppendClip() }
-                if !appendURLs.isEmpty {
-                    Text("+\(appendURLs.count) clip(s)")
-                        .font(.caption)
-                    Button("Clear") { appendURLs.removeAll() }
-                }
-                Spacer()
-            }
-
-            // Text overlay
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Text Overlay").font(.subheadline.weight(.semibold))
-                HStack {
-                    TextField("Text on video", text: $overlayText)
-                        .textFieldStyle(.roundedBorder)
-                    Text("at")
-                    Slider(value: $overlayTime, in: 0...max(duration, 0.1))
-                        .frame(width: 160)
-                    Text(format(overlayTime)).monospacedDigit().font(.caption)
-                }
-            }
+            .padding(12)
         }
-        .padding(14)
+        .background(EditorTheme.panelBackground)
     }
 
     private var bottomBar: some View {
         HStack {
-            Text("Trim, split export (keeps first segment), append clips, optional text burn-in.")
+            Text("Drop clips · Split · Captions · Voiceover · Export")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
             Button("Cancel", action: onCancel)
-            Button("Export & Save") {
+            Button {
                 Task { await export() }
+            } label: {
+                if isExporting {
+                    Text("Exporting…")
+                } else {
+                    Text("Export & Save")
+                }
             }
             .buttonStyle(.borderedProminent)
-            .disabled(isExporting)
+            .disabled(isExporting || clips.isEmpty)
         }
         .padding(12)
+        .background(EditorTheme.panelBackground)
     }
 
+    // MARK: Setup
+
     private func setup() {
-        let p = AVPlayer(url: item.fileURL)
-        player = p
-        let asset = AVURLAsset(url: item.fileURL)
         Task {
-            let d = try? await asset.load(.duration)
-            let seconds = d.map { CMTimeGetSeconds($0) } ?? 0
+            let asset = AVURLAsset(url: item.fileURL)
+            let d = (try? await asset.load(.duration)).map { CMTimeGetSeconds($0) } ?? 0
+            let dur = d.isFinite ? d : 0
             await MainActor.run {
-                duration = seconds.isFinite ? seconds : 0
-                trimStart = 0
-                trimEnd = duration
-                overlayTime = 0
+                duration = dur
+                let clip = TimelineClip(url: item.fileURL, duration: dur)
+                clips = [clip]
+                selectedClipID = clip.id
+                let p = AVPlayer(url: item.fileURL)
+                player = p
+                let interval = CMTime(seconds: 0.05, preferredTimescale: 600)
+                timeObserver = p.addPeriodicTimeObserver(forInterval: interval, queue: .main) { time in
+                    currentTime = CMTimeGetSeconds(time)
+                }
+                p.play()
             }
         }
-        let interval = CMTime(seconds: 0.1, preferredTimescale: 600)
-        timeObserver = p.addPeriodicTimeObserver(forInterval: interval, queue: .main) { time in
-            currentTime = CMTimeGetSeconds(time)
-        }
-        p.play()
     }
 
     private func teardown() {
@@ -169,35 +428,175 @@ struct VideoEditorView: View {
             player.removeTimeObserver(timeObserver)
         }
         player?.pause()
+        if isRecordingVO { stopVoiceover() }
     }
 
     private func seek(to seconds: Double) {
         let t = CMTime(seconds: seconds, preferredTimescale: 600)
         player?.seek(to: t, toleranceBefore: .zero, toleranceAfter: .zero)
+        currentTime = seconds
     }
 
-    private func pickAppendClip() {
+    // MARK: Clip ops
+
+    private func updateSelectedClip(_ body: (inout TimelineClip) -> Void) {
+        guard let id = selectedClipID, let idx = clips.firstIndex(where: { $0.id == id }) else { return }
+        body(&clips[idx])
+    }
+
+    private func splitAtPlayhead() {
+        // Split currently playing source at currentTime relative to composition is complex;
+        // split selected clip around its local timeline using currentTime as global approx when single clip.
+        guard let clip = selectedClip, let idx = clips.firstIndex(where: { $0.id == clip.id }) else { return }
+        // Map composition time to local if only using first clip continuously — simplified: use player time as local when single clip
+        let local = currentTime
+        guard local > clip.inPoint + 0.1, local < clip.outPoint - 0.1 else {
+            statusMessage = "Move playhead inside the clip to split"
+            return
+        }
+        let leftClip = TimelineClip(url: clip.url, name: clip.name + " (A)", inPoint: clip.inPoint, outPoint: local, duration: clip.duration)
+        let rightClip = TimelineClip(url: clip.url, name: clip.name + " (B)", inPoint: local, outPoint: clip.outPoint, duration: clip.duration)
+        clips.remove(at: idx)
+        clips.insert(contentsOf: [leftClip, rightClip], at: idx)
+        selectedClipID = rightClip.id
+        statusMessage = "Split at \(format(local))"
+    }
+
+    private func deleteSelectedClip() {
+        guard let id = selectedClipID else { return }
+        clips.removeAll { $0.id == id }
+        selectedClipID = clips.first?.id
+    }
+
+    private func moveClip(_ id: UUID, dir: Int) {
+        guard let idx = clips.firstIndex(where: { $0.id == id }) else { return }
+        let newIdx = idx + dir
+        guard clips.indices.contains(newIdx) else { return }
+        clips.swapAt(idx, newIdx)
+    }
+
+    private func addClipsFromPicker() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.movie, .mpeg4Movie, .quickTimeMovie]
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         if panel.runModal() == .OK {
-            appendURLs.append(contentsOf: panel.urls)
+            Task { await importURLs(panel.urls) }
         }
     }
 
+    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
+        var handled = false
+        for p in providers where p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+            handled = true
+            p.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                let url: URL?
+                if let data = item as? Data {
+                    url = URL(dataRepresentation: data, relativeTo: nil)
+                } else {
+                    url = item as? URL
+                }
+                guard let url else { return }
+                Task { await importURLs([url]) }
+            }
+        }
+        return handled
+    }
+
+    private func importURLs(_ urls: [URL]) async {
+        for url in urls {
+            let ext = url.pathExtension.lowercased()
+            if ["m4a", "mp3", "wav", "aac", "caf"].contains(ext) {
+                await MainActor.run {
+                    voiceoverURL = url
+                    includeVoiceover = true
+                    statusMessage = "Audio attached as voiceover"
+                }
+                continue
+            }
+            let asset = AVURLAsset(url: url)
+            let d = (try? await asset.load(.duration)).map { CMTimeGetSeconds($0) } ?? 0
+            let dur = d.isFinite ? d : 0
+            let clip = TimelineClip(url: url, duration: max(dur, 0.1))
+            await MainActor.run {
+                clips.append(clip)
+                selectedClipID = clip.id
+                statusMessage = "Added \(url.lastPathComponent)"
+            }
+        }
+    }
+
+    // MARK: Captions
+
+    private func autoCaption() async {
+        isTranscribing = true
+        statusMessage = "Transcribing with on-device Speech…"
+        defer { isTranscribing = false }
+        do {
+            // Prefer primary source file for transcription
+            let url = clips.first?.url ?? item.fileURL
+            let caps = try await AIAssist.transcribeCaptions(videoURL: url)
+            await MainActor.run {
+                captions = caps
+                scriptDraft = AIAssist.draftVoiceoverScript(from: caps)
+                statusMessage = "Added \(caps.count) caption segments"
+            }
+        } catch {
+            await MainActor.run { statusMessage = error.localizedDescription }
+        }
+    }
+
+    // MARK: Voiceover
+
+    private func toggleVoiceover() {
+        if isRecordingVO {
+            stopVoiceover()
+        } else {
+            startVoiceover()
+        }
+    }
+
+    private func startVoiceover() {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ss-vo-\(UUID().uuidString).m4a")
+        let settings: [String: Any] = [
+            AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+            AVSampleRateKey: 44_100,
+            AVNumberOfChannelsKey: 1,
+            AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue
+        ]
+        do {
+            // macOS AVAudioRecorder works with file URL without AVAudioSession
+            let rec = try AVAudioRecorder(url: url, settings: settings)
+            rec.prepareToRecord()
+            rec.record()
+            audioRecorder = rec
+            isRecordingVO = true
+            statusMessage = "Recording voiceover…"
+        } catch {
+            statusMessage = "Mic record failed: \(error.localizedDescription)"
+        }
+    }
+
+    private func stopVoiceover() {
+        audioRecorder?.stop()
+        if let url = audioRecorder?.url {
+            voiceoverURL = url
+            includeVoiceover = true
+            statusMessage = "Voiceover saved"
+        }
+        audioRecorder = nil
+        isRecordingVO = false
+    }
+
+    // MARK: Export
+
     private func export() async {
         isExporting = true
-        statusMessage = ""
+        statusMessage = "Exporting…"
         defer { isExporting = false }
 
         do {
-            let outDir = AppSettings.shared.videoDirectory
-            let outURL = outDir.appendingPathComponent(
-                ScreenshotCapture.timestampedName(prefix: "Recording_edited", ext: "mp4")
-            )
-
-            // Build composition: trimmed primary (+ optional first segment only if splits), then appends
             let composition = AVMutableComposition()
             guard
                 let compVideo = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
@@ -208,31 +607,46 @@ struct VideoEditorView: View {
             }
 
             var cursor = CMTime.zero
-
-            // Primary clip range: if splits exist, export first segment (trimStart → first split)
-            let primaryEnd = splitPoints.first ?? trimEnd
-            let start = CMTime(seconds: trimStart, preferredTimescale: 600)
-            let end = CMTime(seconds: min(primaryEnd, trimEnd), preferredTimescale: 600)
-            let primaryRange = CMTimeRange(start: start, end: end)
-
-            let primary = AVURLAsset(url: item.fileURL)
-            try await insert(asset: primary, range: primaryRange, into: compVideo, audio: compAudio, at: &cursor)
-
-            for url in appendURLs {
-                let asset = AVURLAsset(url: url)
-                let d = try await asset.load(.duration)
-                let range = CMTimeRange(start: .zero, duration: d)
-                try await insert(asset: asset, range: range, into: compVideo, audio: compAudio, at: &cursor)
+            for clip in clips {
+                let asset = AVURLAsset(url: clip.url)
+                let start = CMTime(seconds: clip.inPoint, preferredTimescale: 600)
+                let end = CMTime(seconds: clip.outPoint, preferredTimescale: 600)
+                let range = CMTimeRange(start: start, end: end)
+                let vTracks = try await asset.loadTracks(withMediaType: .video)
+                let aTracks = try await asset.loadTracks(withMediaType: .audio)
+                if let vt = vTracks.first {
+                    try compVideo.insertTimeRange(range, of: vt, at: cursor)
+                }
+                if let at = aTracks.first {
+                    try compAudio.insertTimeRange(range, of: at, at: cursor)
+                }
+                cursor = cursor + range.duration
             }
 
-            // Optional text overlay via Core Animation tool
-            let videoComp = AVMutableVideoComposition(propertiesOf: composition)
-            if !overlayText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                applyTextOverlay(to: videoComp, composition: composition, text: overlayText, at: overlayTime)
+            // Mix voiceover at composition start (or playhead 0) as additional audio track
+            if includeVoiceover, let vo = voiceoverURL {
+                let voAsset = AVURLAsset(url: vo)
+                if let voTrack = try await voAsset.loadTracks(withMediaType: .audio).first,
+                   let mixTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+                    let voDur = try await voAsset.load(.duration)
+                    let range = CMTimeRange(start: .zero, duration: voDur)
+                    try? mixTrack.insertTimeRange(range, of: voTrack, at: .zero)
+                }
             }
 
+            let outDir = AppSettings.shared.videoDirectory
+            let outURL = outDir.appendingPathComponent(
+                ScreenshotCapture.timestampedName(prefix: "Recording_edited", ext: "mp4")
+            )
             if FileManager.default.fileExists(atPath: outURL.path) {
                 try FileManager.default.removeItem(at: outURL)
+            }
+
+            // Video composition for captions / overlays
+            let videoComp = AVMutableVideoComposition(propertiesOf: composition)
+            let needsOverlay = includeCaptionsInExport && (!captions.isEmpty || !overlays.isEmpty)
+            if needsOverlay {
+                applyOverlays(to: videoComp, composition: composition)
             }
 
             guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else {
@@ -241,107 +655,89 @@ struct VideoEditorView: View {
             }
             export.outputURL = outURL
             export.outputFileType = .mp4
-            if !overlayText.isEmpty {
+            if needsOverlay {
                 export.videoComposition = videoComp
             }
-            // Prefer modern export API when available
-            if #available(macOS 15.0, *) {
-                do {
-                    try await export.export(to: outURL, as: .mp4)
-                } catch {
-                    // Fall through to legacy if needed
-                    await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-                        export.exportAsynchronously { cont.resume() }
-                    }
-                    if export.status != .completed {
-                        throw export.error ?? CaptureError.recordingFailed("Export failed")
-                    }
-                }
-            } else {
-                await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-                    export.exportAsynchronously { cont.resume() }
-                }
-                if export.status != .completed {
-                    throw export.error ?? CaptureError.recordingFailed("Export failed")
-                }
+
+            await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+                export.exportAsynchronously { cont.resume() }
+            }
+            if export.status != .completed {
+                throw export.error ?? CaptureError.recordingFailed("Export failed")
             }
 
-            // If modern API wrote elsewhere inconsistently, ensure file exists
-            if !FileManager.default.fileExists(atPath: outURL.path), let alt = export.outputURL {
-                onSave(alt)
-            } else {
+            await MainActor.run {
+                statusMessage = "Exported"
                 onSave(outURL)
             }
         } catch {
-            statusMessage = error.localizedDescription
+            await MainActor.run { statusMessage = error.localizedDescription }
         }
     }
 
-    private func insert(
-        asset: AVURLAsset,
-        range: CMTimeRange,
-        into video: AVMutableCompositionTrack,
-        audio: AVMutableCompositionTrack,
-        at cursor: inout CMTime
-    ) async throws {
-        let vTracks = try await asset.loadTracks(withMediaType: .video)
-        let aTracks = try await asset.loadTracks(withMediaType: .audio)
-        if let vt = vTracks.first {
-            try video.insertTimeRange(range, of: vt, at: cursor)
-        }
-        if let at = aTracks.first {
-            try audio.insertTimeRange(range, of: at, at: cursor)
-        }
-        cursor = cursor + range.duration
-    }
-
-    private func applyTextOverlay(to videoComp: AVMutableVideoComposition, composition: AVComposition, text: String, at seconds: Double) {
+    private func applyOverlays(to videoComp: AVMutableVideoComposition, composition: AVComposition) {
         let size = videoComp.renderSize
         let parent = CALayer()
         parent.frame = CGRect(origin: .zero, size: size)
         parent.isGeometryFlipped = true
-
         let videoLayer = CALayer()
         videoLayer.frame = parent.bounds
         parent.addSublayer(videoLayer)
 
-        let textLayer = CATextLayer()
-        textLayer.string = text
-        textLayer.font = NSFont.boldSystemFont(ofSize: 48)
-        textLayer.fontSize = 48
-        textLayer.foregroundColor = NSColor.white.cgColor
-        textLayer.alignmentMode = .center
-        textLayer.contentsScale = 2
-        textLayer.frame = CGRect(x: 40, y: size.height * 0.12, width: size.width - 80, height: 80)
-        textLayer.opacity = 0
+        func addTextLayer(_ text: String, start: Double, duration: Double, yFactor: CGFloat) {
+            let textLayer = CATextLayer()
+            textLayer.string = text
+            textLayer.font = NSFont.boldSystemFont(ofSize: 42)
+            textLayer.fontSize = 42
+            textLayer.foregroundColor = NSColor.white.cgColor
+            textLayer.alignmentMode = .center
+            textLayer.contentsScale = 2
+            textLayer.frame = CGRect(x: 40, y: size.height * yFactor, width: size.width - 80, height: 70)
+            textLayer.opacity = 0
+            textLayer.shadowOpacity = 0.8
+            textLayer.shadowRadius = 4
 
-        let appear = CABasicAnimation(keyPath: "opacity")
-        appear.fromValue = 0
-        appear.toValue = 1
-        appear.beginTime = AVCoreAnimationBeginTimeAtZero + seconds
-        appear.duration = 0.25
-        appear.fillMode = .forwards
-        appear.isRemovedOnCompletion = false
-        textLayer.add(appear, forKey: "appear")
+            let appear = CABasicAnimation(keyPath: "opacity")
+            appear.fromValue = 0
+            appear.toValue = 1
+            appear.beginTime = AVCoreAnimationBeginTimeAtZero + start
+            appear.duration = 0.15
+            appear.fillMode = .forwards
+            appear.isRemovedOnCompletion = false
+            textLayer.add(appear, forKey: "in")
 
-        let hold = CABasicAnimation(keyPath: "opacity")
-        hold.fromValue = 1
-        hold.toValue = 0
-        hold.beginTime = AVCoreAnimationBeginTimeAtZero + seconds + 2.5
-        hold.duration = 0.35
-        hold.fillMode = .forwards
-        hold.isRemovedOnCompletion = false
-        textLayer.add(hold, forKey: "fade")
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 1
+            fade.toValue = 0
+            fade.beginTime = AVCoreAnimationBeginTimeAtZero + start + duration
+            fade.duration = 0.2
+            fade.fillMode = .forwards
+            fade.isRemovedOnCompletion = false
+            textLayer.add(fade, forKey: "out")
+            parent.addSublayer(textLayer)
+        }
 
-        parent.addSublayer(textLayer)
+        if includeCaptionsInExport {
+            for cap in captions {
+                addTextLayer(cap.text, start: cap.start, duration: max(0.4, cap.end - cap.start), yFactor: 0.12)
+            }
+        }
+        for ov in overlays {
+            addTextLayer(ov.text, start: ov.start, duration: ov.duration, yFactor: 0.55)
+        }
 
-        let tool = AVVideoCompositionCoreAnimationTool(postProcessingAsVideoLayer: videoLayer, in: parent)
-        videoComp.animationTool = tool
+        videoComp.animationTool = AVVideoCompositionCoreAnimationTool(
+            postProcessingAsVideoLayer: videoLayer,
+            in: parent
+        )
     }
 
     private func format(_ t: Double) -> String {
         guard t.isFinite else { return "0:00" }
-        let s = Int(t)
+        let s = Int(t.rounded(.down))
         return String(format: "%d:%02d", s / 60, s % 60)
     }
 }
+
+// Fix TimelineClip mutation - id was let but we tried reassignment; already using new inits for split.
+// Need TimelineClip to allow id in memberwise - already has id: UUID = UUID()
