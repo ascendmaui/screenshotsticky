@@ -18,20 +18,26 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Image(systemName: "camera.viewfinder")
-                    .font(.system(size: 28, weight: .semibold))
-                    .foregroundStyle(.tint)
+            HStack(spacing: 10) {
+                Image(nsImage: AppIcons.applicationIcon())
+                    .resizable()
+                    .frame(width: 28, height: 28)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("ScreenshotSticky")
+                    Text("Get started in 30 seconds")
                         .font(.title2.weight(.bold))
-                    Text("Click the left-edge buttons — no hotkeys required")
+                    Text("Download, capture, pin, edit.")
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
             }
 
-            GroupBox("1. Grant Screen Recording (required)") {
+            stepRow("1. Download & install", done: true)
+            stepRow("2. Press A or S + drag to capture", done: perms.screenRecordingGranted)
+            stepRow("3. Sticky tiles appear — drag anywhere", done: perms.screenRecordingGranted)
+            stepRow("4. Double-click to open Studio", done: perms.screenRecordingGranted)
+
+            GroupBox("Screen Recording") {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Image(systemName: perms.screenRecordingGranted ? "checkmark.circle.fill" : "xmark.circle.fill")
@@ -50,7 +56,6 @@ struct OnboardingView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     HStack {
                         Button("Open Screen Recording Settings") {
-                            // Settings only — no re-request (avoids dialog spam)
                             perms.openScreenRecordingSettings()
                         }
                         .buttonStyle(.borderedProminent)
@@ -60,36 +65,26 @@ struct OnboardingView: View {
                 .padding(6)
             }
 
-            GroupBox("2. Shortcuts (usually work without Accessibility)") {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Image(systemName: perms.hotkeysOperational ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundStyle(perms.hotkeysOperational ? .green : .orange)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Keyboard shortcuts").font(.subheadline.weight(.semibold))
-                            Text(perms.hotkeysOperational
-                                 ? "Active — ⌃⌥ Space / ↑ / ↓"
-                                 : "Not registered — open Settings → Reinstall Hotkeys")
-                                .font(.caption2).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }
-                    Text("⌃⌥ Space = screenshot · ⌃⌥ ↑ = toggle record · hold ⌃⌥ ↓ = record")
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                    Text("Accessibility is optional. Only enable it if shortcuts fail while another app is focused. We never auto-prompt for it.")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Button("Open Accessibility Settings (optional)") {
-                        perms.openAccessibilitySettings()
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+            HStack(spacing: 12) {
+                keycap("A")
+                keycap("S")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Screenshot").font(.subheadline.weight(.semibold))
+                    Text("Record").font(.subheadline.weight(.semibold))
                 }
-                .padding(6)
+                Spacer()
             }
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.45), lineWidth: 1)
+                    )
+            )
 
-            GroupBox("3. Test") {
+            GroupBox("Test") {
                 VStack(spacing: 10) {
                     HStack {
                         Button {
@@ -150,37 +145,59 @@ struct OnboardingView: View {
                 .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(20)
+        .padding(22)
         .frame(width: 520)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(.ultraThinMaterial)
+        )
         .onAppear {
-            // Silent status only — launch path already requested once if needed
             perms.refresh()
             updateStatus()
             HotkeyManager.shared.start()
         }
         .onReceive(timer) { _ in
-            // Silent CGPreflight only — never SCShareableContent / never dialogs
             perms.refresh()
             updateStatus()
         }
     }
 
-    private func permLine(ok: Bool, title: String, detail: String, action: @escaping () -> Void) -> some View {
+    private func stepRow(_ title: String, done: Bool) -> some View {
         HStack {
-            Image(systemName: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
-                .foregroundStyle(ok ? .green : .orange)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.subheadline.weight(.semibold))
-                Text(detail).font(.caption2).foregroundStyle(.secondary)
-            }
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
             Spacer()
-            Button(ok ? "Open" : "Open Settings…", action: action).buttonStyle(.bordered)
+            if done {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            }
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.white.opacity(0.28))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
+                )
+        )
+    }
+
+    private func keycap(_ label: String) -> some View {
+        Text(label)
+            .font(.system(size: 16, weight: .bold))
+            .frame(width: 44, height: 44)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.white.opacity(0.85))
+                    .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+            )
     }
 
     private func updateStatus() {
         if perms.screenRecordingGranted {
-            statusText = "Screen Recording OK — use the left-edge Screenshot / Record buttons."
+            statusText = "Screen Recording OK — use Screenshot / Record on the left edge."
         } else {
             statusText = "Screen Recording is OFF. Open settings → enable ScreenshotSticky → Quit & Reopen."
         }
@@ -220,8 +237,9 @@ final class OnboardingWindowController {
         let hosting = NSHostingController(rootView: view)
         let window = NSWindow(contentViewController: hosting)
         window.title = "ScreenshotSticky Setup"
-        window.styleMask = [.titled, .closable, .miniaturizable]
-        window.setContentSize(NSSize(width: 540, height: 620))
+        window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
+        window.titlebarAppearsTransparent = true
+        window.setContentSize(NSSize(width: 540, height: 680))
         window.center()
         window.isReleasedWhenClosed = false
         window.level = .floating

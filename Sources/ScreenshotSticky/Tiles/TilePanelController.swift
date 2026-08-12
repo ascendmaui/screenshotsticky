@@ -45,11 +45,11 @@ final class TilePanelController: NSObject {
         )
 
         let hosting = NSHostingView(rootView: root)
-        let width = AppSettings.shared.tileWidth + 40
+        let width = GlassStyle.stripWidth
         let screen = NSScreen.main?.visibleFrame ?? .init(x: 0, y: 0, width: 1280, height: 800)
 
         let panel = NSPanel(
-            contentRect: NSRect(x: screen.minX + 10, y: screen.maxY - 420, width: width, height: 400),
+            contentRect: NSRect(x: screen.minX + 10, y: screen.maxY - 520, width: width, height: 500),
             styleMask: [.borderless, .nonactivatingPanel, .utilityWindow, .hudWindow],
             backing: .buffered,
             defer: false
@@ -64,7 +64,7 @@ final class TilePanelController: NSObject {
         panel.becomesKeyOnlyIfNeeded = true
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
-        // Transparent window; SwiftUI draws frosted glass + black border
+        // Transparent window; SwiftUI draws frosted glass
         panel.contentView = hosting
         panel.isMovableByWindowBackground = true
         panel.ignoresMouseEvents = false
@@ -106,10 +106,10 @@ final class TilePanelController: NSObject {
 
         let settings = AppSettings.shared
         let count = TileStore.shared.items.count
-        let width = settings.tileWidth + 44
+        let width = GlassStyle.stripWidth
 
-        // Header controls ~200pt + tiles
-        let controlsH: CGFloat = 200
+        // Header controls + preview + tiles
+        let controlsH: CGFloat = 340
         let cardH = settings.tileWidth * 0.65 + 28 + 10
         let tilesH = count == 0 ? 60 : CGFloat(min(count, settings.maxVisibleTiles)) * cardH + 16
         let height = min(controlsH + tilesH, screen.height - 40)

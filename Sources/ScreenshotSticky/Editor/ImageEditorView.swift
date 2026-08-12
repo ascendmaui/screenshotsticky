@@ -191,10 +191,8 @@ struct ImageEditorView: View {
         .buttonStyle(.borderless)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(EditorTheme.panelBackground)
+        .background(.ultraThinMaterial)
     }
-
-    // MARK: Tools
 
     private var toolRail: some View {
         ScrollView {

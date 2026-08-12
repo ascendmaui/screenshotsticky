@@ -1,21 +1,30 @@
 import SwiftUI
 import AppKit
 
-/// Shared frosted-glass chrome: blur, transparency, rounded corners, black borders.
+/// Frosted-glass chrome: translucent fill, light edge, soft depth.
 enum GlassStyle {
-    static let corner: CGFloat = 14
-    static let borderWidth: CGFloat = 1.25
-    static let blackBorder = Color.black.opacity(0.85)
-    static let fill = Color.white.opacity(0.08)
+    static let corner: CGFloat = 22
+    static let borderWidth: CGFloat = 1.0
+    static let glassBorder = Color.white.opacity(0.55)
+    static let fill = Color.white.opacity(0.18)
+    static let stripWidth: CGFloat = 248
+
+    static var edgeGradient: LinearGradient {
+        LinearGradient(
+            colors: [Color.white.opacity(0.78), Color.white.opacity(0.22)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
 
     static func panelBackground(corner: CGFloat = corner) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: corner, style: .continuous)
                 .fill(.ultraThinMaterial)
             RoundedRectangle(cornerRadius: corner, style: .continuous)
-                .fill(Color.white.opacity(0.04))
+                .fill(Color.white.opacity(0.22))
             RoundedRectangle(cornerRadius: corner, style: .continuous)
-                .strokeBorder(Color.black, lineWidth: borderWidth)
+                .strokeBorder(edgeGradient, lineWidth: borderWidth)
         }
     }
 }
@@ -47,7 +56,7 @@ final class GlassVisualEffectView: NSVisualEffectView {
         layer?.cornerRadius = GlassStyle.corner
         layer?.masksToBounds = true
         layer?.borderWidth = GlassStyle.borderWidth
-        layer?.borderColor = NSColor.black.cgColor
+        layer?.borderColor = NSColor.white.withAlphaComponent(0.45).cgColor
     }
 
     required init?(coder: NSCoder) {
@@ -67,12 +76,12 @@ struct GlassBackgroundNSView: NSViewRepresentable {
         v.layer?.cornerRadius = corner
         v.layer?.masksToBounds = true
         v.layer?.borderWidth = GlassStyle.borderWidth
-        v.layer?.borderColor = NSColor.black.cgColor
+        v.layer?.borderColor = NSColor.white.withAlphaComponent(0.45).cgColor
         return v
     }
 
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
         nsView.layer?.cornerRadius = corner
-        nsView.layer?.borderColor = NSColor.black.cgColor
+        nsView.layer?.borderColor = NSColor.white.withAlphaComponent(0.45).cgColor
     }
 }

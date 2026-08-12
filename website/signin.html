@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign in — ScreenshotSticky</title>
+  <meta name="description" content="Sign in to ScreenshotSticky." />
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="topbar glass">
+      <a class="brand" href="/">
+        <img class="logo" src="/assets/logo.svg" width="28" height="28" alt="" />
+        ScreenshotSticky
+      </a>
+      <a class="btn-app" href="/download">Get the app
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12m0 0-4-4m4 4 4-4"/><path d="M5 19h14"/></svg>
+      </a>
+    </header>
+
+    <main class="wrap split split-auth">
+      <div>
+        <h1>Capture that sticks.</h1>
+        <p class="lede">Screenshots and recordings become frosted sticky tiles on your Mac.</p>
+        <div class="hero-visual">
+          <div class="float-tile tint-lilac">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="9" r="2.6"/><path d="M4 18c2.8-5 13.2-5 16 0"/></svg>
+          </div>
+          <div class="sticky-frame glass">
+            <img src="/assets/coast.svg" alt="Pinned screenshot" />
+          </div>
+          <div class="float-tile tint-mint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 12l-3-1 3-1 1-3 1 3 3 1-3 1-1 3z"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <form class="auth-card glass" id="auth-form">
+        <img class="logo" src="/assets/logo.svg" width="36" height="36" alt="" />
+        <p class="brand">ScreenshotSticky</p>
+        <h1>Sign in</h1>
+        <label class="field"><input type="email" name="email" placeholder="Email" required autocomplete="email" /></label>
+        <label class="field">
+          <input type="password" name="password" placeholder="Password" required autocomplete="current-password" />
+          <button class="eye" type="button" data-toggle-password aria-label="Show password">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </label>
+        <button class="btn-black btn-wide" type="submit">Sign in</button>
+        <a class="forgot" href="/help">Forgot password?</a>
+        <div class="or">or continue with</div>
+        <div class="oauth">
+          <a href="https://github.com/johnmatveyev-lab/ScreenshotSticky">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 00-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.9.6-3.5-1.4-3.5-1.4-.5-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 3 .8.1-.6.4-1.1.6-1.3-2.3-.3-4.7-1.2-4.7-5.2 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 015 0c2-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.7.7 1 1.6 1 2.7 0 4-2.4 4.9-4.7 5.2.4.3.7 1 .7 2v2.3c0 .3.2.6.7.5A10 10 0 0012 2z"/></svg>
+            GitHub
+          </a>
+          <a href="/download">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.3c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.9-3.5.9s-1.8-1-3-1c-1.5 0-2.9.9-3.7 2.3-1.6 2.7-.4 6.8 1.1 9 .8 1.1 1.7 2.3 2.9 2.2 1.2 0 1.6-.7 3-.7s1.8.7 3 .7 2-.1 2.9-2.2c.7-1 1-2 1-2.1-.1 0-1.9-.7-1.9-2.8z"/></svg>
+            Apple
+          </a>
+        </div>
+        <p class="auth-foot">Don’t have an account? <a href="/signup">Create account</a></p>
+        <p class="note" id="auth-note">Accounts live in the app. Download ScreenshotSticky to get started — it’s free for personal use.</p>
+      </form>
+    </main>
+
+    <footer class="sitefoot">
+      <nav>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/help">Support</a>
+      </nav>
+      <span>© 2024 ScreenshotSticky. All rights reserved.</span>
+    </footer>
+  </div>
+  <script src="/script.js"></script>
+</body>
+</html>

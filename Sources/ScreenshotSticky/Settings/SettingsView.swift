@@ -162,7 +162,7 @@ struct SettingsView: View {
             }
             .font(.body.monospaced())
             Spacer()
-            Text("Version 1.0.0")
+            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.0")")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

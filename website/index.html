@@ -1,225 +1,91 @@
 <!DOCTYPE html>
-<!-- deploy-trigger: 2026-08-12T11:34Z force-prod -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ScreenshotSticky — glass capture for Mac</title>
-  <meta name="description" content="Frosted-glass screenshots & region recordings for macOS. Sticky tiles, Image Studio, Video Studio. Hold A to box-shot, S to box-record." />
-  <meta name="theme-color" content="#1a1a1a" />
+  <title>ScreenshotSticky — Capture that sticks</title>
+  <meta name="description" content="Screenshots and recordings become frosted sticky tiles on your Mac. Native glass UI, Image Studio, Video Studio." />
   <link rel="canonical" href="https://screenshotsticky.vercel.app/" />
-  <meta property="og:title" content="ScreenshotSticky — glass capture for Mac" />
-  <meta property="og:description" content="Frosted-glass screenshots & region recordings for macOS. Sticky tiles, Image Studio, Video Studio. Hold A to box-shot, S to box-record." />
-  <meta property="og:url" content="https://screenshotsticky.vercel.app/" />
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
+  <meta property="og:title" content="ScreenshotSticky — Capture that sticks" />
+  <meta property="og:description" content="Screenshots and recordings become frosted sticky tiles on your Mac." />
   <meta property="og:type" content="website" />
-  <meta property="og:image" content="https://screenshotsticky.vercel.app/assets/og.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="ScreenshotSticky — glass capture for Mac" />
-  <meta name="twitter:description" content="Frosted-glass screenshots & region recordings for macOS. Sticky tiles, Image Studio, Video Studio. Hold A to box-shot, S to box-record." />
-  <meta name="twitter:image" content="https://screenshotsticky.vercel.app/assets/og.png" />
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "ScreenshotSticky",
-    "operatingSystem": "macOS",
-    "applicationCategory": "UtilitiesApplication",
-    "downloadUrl": "https://github.com/johnmatveyev-lab/ScreenshotSticky/releases/latest/download/ScreenshotSticky-macOS-arm64.zip",
-    "url": "https://screenshotsticky.vercel.app/",
-    "description": "Frosted-glass screenshots & region recordings for macOS. Sticky tiles, Image Studio, Video Studio. Hold A to box-shot, S to box-record."
-  }
-  </script>
-  <link rel="icon" href="/assets/icon.png" type="image/png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,500&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <!-- Live blurred desktop photo under glass UI -->
-  <div class="desk" aria-hidden="true">
-    <div class="desk-photo"></div>
-    <div class="desk-scrim"></div>
-  </div>
+  <div class="page">
+    <header class="topbar glass">
+      <a class="brand" href="/">
+        <img class="logo" src="/assets/logo.svg" width="28" height="28" alt="" />
+        ScreenshotSticky
+      </a>
+      <nav class="topnav">
+        <a href="/features">Features</a>
+        <a href="/whats-new">What’s new</a>
+        <a href="/pricing">Pricing</a>
+        <a href="/help">Help</a>
+      </nav>
+      <a class="btn-app" href="/download">Get the app
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12m0 0-4-4m4 4 4-4"/><path d="M5 19h14"/></svg>
+      </a>
+    </header>
 
-  <header class="nav glass">
-    <a class="brand" href="/">
-      <img src="/assets/icon.png" width="26" height="26" alt="" />
-      <span>ScreenshotSticky</span>
-    </a>
-    <nav>
-      <a href="#how">How it works</a>
-      <a href="#region">Region capture</a>
-      <a href="#studios">Studios</a>
-      <a href="#download">Download</a>
-    </nav>
-    <a class="btn" href="https://github.com/johnmatveyev-lab/ScreenshotSticky/releases/latest" target="_blank" rel="noopener">Get the app</a>
-  </header>
-
-  <main>
-    <section class="hero">
-      <div class="hero-copy">
-        <p class="tag">macOS · Apple Silicon · Glass UI</p>
-        <h1>Capture that <em>stays put</em></h1>
-        <p class="lede">
-          Screenshots and recordings pin as frosted sticky tiles on the left of your screen —
-          always on top, drag anywhere. Box a region with <kbd>A</kbd> or <kbd>S</kbd>, then let go.
-        </p>
-        <div class="cta-row">
-          <a class="btn btn-solid" href="https://github.com/johnmatveyev-lab/ScreenshotSticky/releases/latest/download/ScreenshotSticky-macOS-arm64.zip">Download for Mac</a>
-          <a class="btn" href="https://github.com/johnmatveyev-lab/ScreenshotSticky" target="_blank" rel="noopener">GitHub</a>
-        </div>
-      </div>
-
-      <!-- Floating glass product mock -->
-      <div class="stage" aria-hidden="true">
-        <div class="glass window main-win">
-          <div class="win-bar">
-            <i></i><i></i><i></i>
-            <span>Workspace</span>
-          </div>
-          <div class="win-body">
-            <div class="fake-doc">
-              <div class="line w70"></div>
-              <div class="line w90"></div>
-              <div class="line w55"></div>
-              <div class="block"></div>
-            </div>
-          </div>
-        </div>
-
-        <aside class="glass rail">
-          <p class="rail-title">Sticky</p>
-          <button class="glass-btn primary">Screenshot</button>
-          <button class="glass-btn">Record</button>
-          <div class="mini-row">
-            <span class="glass-chip">A region</span>
-            <span class="glass-chip">S region</span>
-          </div>
-          <div class="glass tile">
-            <div class="thumb t1"></div>
-            <span>Shot</span>
-          </div>
-          <div class="glass tile">
-            <div class="thumb t2"></div>
-            <span>Video</span>
-          </div>
-        </aside>
-
-        <div class="glass marquee">
-          <span>286 × 164</span>
-        </div>
-      </div>
-    </section>
-
-    <section id="how" class="section">
-      <h2>How it feels</h2>
-      <div class="cards">
-        <article class="glass card">
-          <h3>Sticky, not buried</h3>
-          <p>Every capture becomes a floating tile. Stack them. Drag into Slack, Mail, Figma. Double-click to edit.</p>
-        </article>
-        <article class="glass card">
-          <h3>Frosted chrome</h3>
-          <p>Transparent panels, real blur, rounded corners, hard black borders — the same language as the app itself.</p>
-        </article>
-        <article class="glass card">
-          <h3>Region-first power</h3>
-          <p>Don’t record the whole world. Draw a box. Capture only what matters — still or motion.</p>
-        </article>
-      </div>
-    </section>
-
-    <section id="region" class="section region">
-      <div class="glass panel wide">
-        <div class="region-grid">
-          <div>
-            <p class="tag">New</p>
-            <h2>Box it. Capture it.</h2>
-            <p class="lede tight">Two keys. One gesture. No menus.</p>
-            <ul class="keylist">
-              <li>
-                <div class="keys"><kbd>A</kbd><span>then drag</span></div>
-                <div>
-                  <strong>Region screenshot</strong>
-                  <p>Press A, click-drag a rectangle, release — instant PNG tile of that area.</p>
-                </div>
-              </li>
-              <li>
-                <div class="keys"><kbd>S</kbd><span>then drag</span></div>
-                <div>
-                  <strong>Region recording</strong>
-                  <p>Press S, draw the box, release — recording starts inside the selection with system audio when allowed.</p>
-                </div>
-              </li>
-              <li>
-                <div class="keys"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>Space</kbd></div>
-                <div>
-                  <strong>Full screen</strong>
-                  <p>Classic full-display screenshot. Toggle record with ⌃⌥↑. Hold ⌃⌥↓ to record.</p>
-                </div>
-              </li>
-            </ul>
-          </div>
-          <div class="region-visual glass">
-            <div class="dim"></div>
-            <div class="box">
-              <span class="size">412 × 238</span>
-            </div>
-            <p class="hint">Drag to select · release to capture · Esc cancel</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="studios" class="section">
-      <h2>Studios included</h2>
-      <div class="cards two">
-        <article class="glass card tall">
-          <h3>Image Studio</h3>
-          <p>Pen, marker, shapes, arrows, crop, filters, adjustments, OCR labels, auto-enhance, undo, drag-and-drop.</p>
-          <div class="studio-preview image">
-            <div class="sp-rail"></div>
-            <div class="sp-canvas"><i></i><i class="b"></i></div>
-            <div class="sp-side"></div>
-          </div>
-        </article>
-        <article class="glass card tall">
-          <h3>Video Studio</h3>
-          <p>Multi-clip timeline, split & trim, AI captions, voiceover, overlays, export MP4 with burn-in.</p>
-          <div class="studio-preview video">
-            <div class="sp-player"></div>
-            <div class="sp-clips"><i></i><i></i><i></i></div>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <section id="download" class="section">
-      <div class="glass panel download">
+    <main class="wrap">
+      <section class="split">
         <div>
-          <p class="tag">v1.2.0 · Glass UI + region capture · arm64</p>
-          <h2>Install on your M1 Max</h2>
-          <p class="lede tight">Unzip → Applications → right-click Open → enable Screen Recording.</p>
-          <div class="cta-row">
-            <a class="btn btn-solid" href="https://github.com/johnmatveyev-lab/ScreenshotSticky/releases/latest/download/ScreenshotSticky-macOS-arm64.zip">Download .zip</a>
-            <a class="btn" href="https://github.com/johnmatveyev-lab/ScreenshotSticky" target="_blank" rel="noopener">Source</a>
+          <h1>Capture that sticks.</h1>
+          <p class="lede">Screenshots and recordings become frosted sticky tiles on your Mac.</p>
+        </div>
+        <div class="hero-visual">
+          <div class="float-tile tint-lilac">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="9" r="2.6"/><path d="M4 18c2.8-5 13.2-5 16 0"/><path d="M7 18l5-6 5 6"/></svg>
           </div>
-          <pre class="code"><code>xattr -cr /Applications/ScreenshotSticky.app
-open /Applications/ScreenshotSticky.app</code></pre>
+          <div class="float-tile tint-blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="2"/><path d="M12 5c2 2 2 5 0 7-2-2-2-5 0-7zM19 12c-2 2-5 2-7 0 2-2 5-2 7 0zM12 19c-2-2-2-5 0-7 2 2 2 5 0 7zM5 12c2-2 5-2 7 0-2 2-5 2-7 0z"/></svg>
+          </div>
+          <div class="sticky-frame glass">
+            <img src="/assets/coast.svg" alt="Pinned screenshot of a coastal cliff" />
+          </div>
+          <div class="float-tile">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 20c4-1 6-6 8-12 1 4 4 7 8 8"/><circle cx="12" cy="7" r="1.3"/><circle cx="20" cy="16" r="1.3"/></svg>
+          </div>
+          <div class="float-tile tint-mint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 12l-3-1 3-1 1-3 1 3 3 1-3 1-1 3z"/><path d="M16 7l-1.4-.5.5-1.5.5 1.5 1.4.5-1.4.5-.5 1.5z"/><path d="M18 15l-1.8-.6.6-1.8.6 1.8 1.8.6-1.8.6-.6 1.8z"/></svg>
+          </div>
         </div>
-        <div class="dl-icon">
-          <img src="/assets/icon.png" width="96" height="96" alt="ScreenshotSticky" />
-        </div>
-      </div>
-    </section>
-  </main>
+      </section>
 
-  <footer class="foot">
-    <div class="glass foot-inner">
-      <span>ScreenshotSticky · MIT</span>
-      <a href="https://github.com/johnmatveyev-lab/ScreenshotSticky" target="_blank" rel="noopener">GitHub</a>
+      <p class="links-row">
+        <a href="/features">Everything you need</a>
+        <a href="/start">Get started in 30 seconds</a>
+        <a href="/download">Download</a>
+        <a href="/signin">Sign in</a>
+      </p>
+    </main>
+
+    <div class="statusbar glass">
+      <span>✦ Version 1.2.0</span>
+      <span class="div"></span>
+      <a href="https://screenshotsticky.vercel.app">screenshotsticky.com
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 6H6v12h12v-4"/><path d="M12 12l7-7M14 5h5v5"/></svg>
+      </a>
     </div>
-  </footer>
+    <footer class="sitefoot">
+      <div class="left">
+        <img class="logo" src="/assets/logo.svg" width="18" height="18" alt="" />
+        ScreenshotSticky
+        <span class="tagline">Capture. Pin. Create. Share.</span>
+      </div>
+      <nav>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/help">Support</a>
+      </nav>
+      <span>© 2024 ScreenshotSticky. All rights reserved.</span>
+    </footer>
+  </div>
 </body>
 </html>

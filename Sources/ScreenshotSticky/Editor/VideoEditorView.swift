@@ -122,7 +122,8 @@ struct VideoEditorView: View {
             Divider()
             bottomBar
         }
-        .background(EditorTheme.canvasBackground)
+        .background(StudioTheme.bg)
+        .preferredColorScheme(.dark)
         .focusable()
         .focused($editorFocused)
         .onAppear {
@@ -244,63 +245,113 @@ struct VideoEditorView: View {
 
     private var topBar: some View {
         HStack(spacing: 12) {
-            Label("Video Studio", systemImage: "film.stack")
-                .font(.headline)
+            Image(systemName: "folder")
+                .font(.system(size: 13, weight: .semibold))
+            Text("ScreenshotSticky")
+                .font(.system(size: 13, weight: .semibold))
             if isExporting || isTranscribing {
                 ProgressView().controlSize(.small)
             }
             if !statusMessage.isEmpty {
                 Text(statusMessage)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.65))
                     .lineLimit(1)
             }
             Spacer()
-            Button { showShortcuts = true } label: { Image(systemName: "keyboard") }
-                .help("Shortcuts ⌘/")
-            Button { seek(to: max(0, currentTime - 1)) } label: { Image(systemName: "gobackward.1") }
-            Button { togglePlay() } label: {
-                Image(systemName: player?.timeControlStatus == .playing ? "pause.fill" : "play.fill")
+            Image(systemName: "checkmark.shield")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.7))
+            Text("Captions:")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white.opacity(0.7))
+            Button {
+                Task { await export() }
+            } label: {
+                Text(isExporting ? "Exporting…" : "Export")
+                    .font(.system(size: 13, weight: .bold))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(StudioTheme.export))
+                    .foregroundStyle(.white)
             }
-            Button { seek(to: min(timelineDuration, currentTime + 1)) } label: { Image(systemName: "goforward.1") }
-            Text("\(format(currentTime)) / \(format(timelineDuration))")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(minWidth: 90, alignment: .trailing)
+            .disabled(isExporting || clips.isEmpty)
+            .help("Export ⌘E")
         }
+        .foregroundStyle(.white)
         .buttonStyle(.borderless)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(EditorTheme.panelBackground)
+        .background(StudioTheme.panel)
     }
 
     // MARK: Preview
 
     private var preview: some View {
-        ZStack {
-            Color.black.opacity(0.9)
-            if let player {
-                SafeVideoPlayerView(player: player)
-            } else {
-                ProgressView("Loading…").tint(.white)
-            }
-            // Live caption preview
-            if let cap = captions.first(where: { currentTime >= $0.start && currentTime <= $0.end }) {
-                VStack {
-                    Spacer()
-                    Text(cap.text)
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .shadow(radius: 2)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
-                        .padding(.bottom, 24)
+        VStack(spacing: 0) {
+            ZStack {
+                Color.black.opacity(0.92)
+                if let player {
+                    SafeVideoPlayerView(player: player)
+                } else {
+                    ProgressView("Loading…").tint(.white)
+                }
+                Text("ScreenshotSticky Studio")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(.ultraThinMaterial)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.35), lineWidth: 1)
+                            )
+                    )
+                    .allowsHitTesting(false)
+                if let cap = captions.first(where: { currentTime >= $0.start && currentTime <= $0.end }) {
+                    VStack {
+                        Spacer()
+                        Text(cap.text)
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .shadow(radius: 2)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+                            .padding(.bottom, 24)
+                    }
                 }
             }
+            .frame(maxWidth: .infinity)
+            .frame(height: 320)
+
+            HStack(spacing: 18) {
+                Button { seek(to: 0) } label: { Image(systemName: "backward.end.fill") }
+                Button { seek(to: max(0, currentTime - 1)) } label: { Image(systemName: "gobackward") }
+                Button { togglePlay() } label: {
+                    Image(systemName: player?.timeControlStatus == .playing ? "pause.fill" : "play.fill")
+                        .font(.system(size: 16, weight: .bold))
+                }
+                Button { seek(to: min(timelineDuration, currentTime + 1)) } label: { Image(systemName: "goforward") }
+                Button { seek(to: timelineDuration) } label: { Image(systemName: "forward.end.fill") }
+                Button { showShortcuts = true } label: { Image(systemName: "arrow.clockwise") }
+                Button(action: toggleVoiceover) {
+                    Image(systemName: isRecordingVO ? "mic.fill" : "mic")
+                        .foregroundStyle(isRecordingVO ? Color.red : Color.white)
+                }
+                Spacer()
+                Text("\(format(currentTime)) / \(format(timelineDuration))")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            .foregroundStyle(.white)
+            .buttonStyle(.borderless)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .background(StudioTheme.panel)
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 360)
     }
 
     // MARK: Timeline
@@ -308,15 +359,17 @@ struct VideoEditorView: View {
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Timeline").font(.subheadline.weight(.semibold))
+                Text("ScreenshotSticky").font(.subheadline.weight(.semibold))
                 Spacer()
                 Button { addClipsFromPicker() } label: { Label("Add Clip", systemImage: "plus") }
                 Button { splitAtPlayhead() } label: { Label("Split", systemImage: "scissors") }
                 Button(role: .destructive) { deleteSelectedClip() } label: { Label("Delete", systemImage: "trash") }
                     .disabled(selectedClipID == nil)
             }
+            .foregroundStyle(.white)
             .buttonStyle(.bordered)
             .controlSize(.small)
+            .tint(.white)
 
             ScrollView(.horizontal, showsIndicators: true) {
                 HStack(spacing: 6) {
@@ -363,29 +416,33 @@ struct VideoEditorView: View {
             }
         }
         .padding(12)
-        .background(EditorTheme.panelBackground)
+        .background(StudioTheme.panel)
+        .foregroundStyle(.white)
     }
 
     private func clipBlock(_ clip: TimelineClip) -> some View {
         let selected = clip.id == selectedClipID
         let width = max(64, CGFloat(clip.usableDuration) * 36)
+        let palette = [StudioTheme.clipPurple, StudioTheme.clipPink, StudioTheme.clipBlue, StudioTheme.clipTeal]
+        let idx = clip.id.uuidString.utf8.reduce(0) { ($0 + Int($1)) % palette.count }
+        let color = palette[idx]
         return VStack(alignment: .leading, spacing: 4) {
             Text(clip.name)
                 .font(.system(size: 10, weight: .semibold))
                 .lineLimit(1)
             Text(format(clip.usableDuration))
                 .font(.system(size: 9, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.7))
         }
         .padding(8)
         .frame(width: width, height: 56, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(selected ? Color.accentColor.opacity(0.25) : Color.primary.opacity(0.08))
+                .fill(selected ? color : color.opacity(0.85))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.1), lineWidth: selected ? 2 : 1)
+                .strokeBorder(selected ? Color.white : Color.white.opacity(0.15), lineWidth: selected ? 2 : 1)
         )
         .onTapGesture { selectedClipID = clip.id }
         .contextMenu {
@@ -415,7 +472,7 @@ struct VideoEditorView: View {
                 }
                 .buttonStyle(.bordered)
 
-                EditorSectionHeader(title: "Captions")
+                EditorSectionHeader(title: "AI Captions")
                 HStack {
                     Button {
                         Task { await autoCaption() }
@@ -458,7 +515,7 @@ struct VideoEditorView: View {
                     Text("+\(captions.count - 12) more…").font(.caption2).foregroundStyle(.secondary)
                 }
 
-                EditorSectionHeader(title: "Text boxes (T)")
+                EditorSectionHeader(title: "Overlays")
                 TextField("Text", text: $overlayDraft)
                     .textFieldStyle(.roundedBorder)
                 HStack {
@@ -534,14 +591,15 @@ struct VideoEditorView: View {
             }
             .padding(12)
         }
-        .background(EditorTheme.panelBackground)
+        .background(StudioTheme.panel)
+        .foregroundStyle(.white)
     }
 
     private var bottomBar: some View {
         HStack {
             Text("Drop tiles here · Space play · S split · T text · ⌘E export · ⌘/ keys")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.55))
             Spacer()
             Button("Cancel", action: onCancel)
             Button {
@@ -554,14 +612,14 @@ struct VideoEditorView: View {
                 }
             }
             .buttonStyle(.borderedProminent)
+            .tint(StudioTheme.export)
             .keyboardShortcut("e", modifiers: .command)
             .disabled(isExporting || clips.isEmpty)
         }
         .padding(12)
-        .background(EditorTheme.panelBackground)
+        .background(StudioTheme.panel)
+        .foregroundStyle(.white.opacity(0.85))
     }
-
-    // MARK: Setup
 
     private func setup() {
         Task {

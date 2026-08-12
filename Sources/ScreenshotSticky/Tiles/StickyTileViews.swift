@@ -181,9 +181,9 @@ struct StickyTileCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.black, lineWidth: 1.25)
+                    .strokeBorder(Color.white.opacity(0.5), lineWidth: 1)
             )
-            .shadow(color: .black.opacity(0.35), radius: isHovering ? 12 : 8, y: 4)
+            .shadow(color: .black.opacity(0.18), radius: isHovering ? 14 : 8, y: 4)
             .scaleEffect(isHovering ? 1.02 : 1.0)
             .animation(.easeOut(duration: 0.12), value: isHovering)
 
@@ -285,6 +285,6 @@ struct QuickPreviewView: View {
             .padding(.bottom)
         }
         .frame(minWidth: 640, minHeight: 420)
-        .background(VisualEffectView(material: .sidebar, blendingMode: .behindWindow))
+        .background(VisualEffectView(material: .hudWindow, blendingMode: .behindWindow))
     }
 }

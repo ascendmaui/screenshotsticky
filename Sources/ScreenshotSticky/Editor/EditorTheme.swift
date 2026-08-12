@@ -4,7 +4,7 @@ import AppKit
 enum EditorTheme {
     static let toolbarHeight: CGFloat = 48
     static let sidebarWidth: CGFloat = 260
-    static let corner: CGFloat = 10
+    static let corner: CGFloat = 12
 
     static var panelBackground: Color {
         Color(nsColor: .controlBackgroundColor).opacity(0.55)
@@ -12,6 +12,41 @@ enum EditorTheme {
 
     static var canvasBackground: Color {
         Color(nsColor: .underPageBackgroundColor)
+    }
+}
+
+enum StudioTheme {
+    static let bg = Color(red: 0.102, green: 0.102, blue: 0.106)
+    static let panel = Color(red: 0.145, green: 0.145, blue: 0.150)
+    static let raised = Color(red: 0.18, green: 0.18, blue: 0.19)
+    static let export = Color(red: 0.23, green: 0.48, blue: 0.98)
+    static let clipPurple = Color(red: 0.55, green: 0.42, blue: 0.95)
+    static let clipPink = Color(red: 0.95, green: 0.45, blue: 0.70)
+    static let clipBlue = Color(red: 0.23, green: 0.51, blue: 0.98)
+    static let clipTeal = Color(red: 0.18, green: 0.78, blue: 0.72)
+
+    static var shotGradient: LinearGradient {
+        LinearGradient(
+            colors: [Color(red: 0.38, green: 0.64, blue: 1.0), Color(red: 0.18, green: 0.44, blue: 0.91)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    static var recGradient: LinearGradient {
+        LinearGradient(
+            colors: [Color(red: 0.64, green: 0.44, blue: 0.98), Color(red: 0.43, green: 0.25, blue: 0.88)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    static var stopGradient: LinearGradient {
+        LinearGradient(
+            colors: [Color(red: 0.95, green: 0.35, blue: 0.38), Color(red: 0.78, green: 0.12, blue: 0.18)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
     }
 }
 

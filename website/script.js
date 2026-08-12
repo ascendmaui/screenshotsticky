@@ -1,26 +1,42 @@
-// Reveal on scroll
-const observer = new IntersectionObserver(
-  (entries) => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) {
-        entry.target.classList.add("visible");
-        observer.unobserve(entry.target);
-      }
-    }
-  },
-  { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
-);
+document.querySelectorAll(".faq-toggle").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const item = btn.closest(".faq-item");
+    if (item) item.classList.toggle("open");
+  });
+});
 
-document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
+const search = document.getElementById("help-search");
+if (search) {
+  search.addEventListener("input", () => {
+    const q = search.value.trim().toLowerCase();
+    document.querySelectorAll(".searchable").forEach((card) => {
+      card.hidden = q.length > 0 && !card.textContent.toLowerCase().includes(q);
+    });
+  });
+}
 
-// Subtle parallax on orbs
-window.addEventListener(
-  "pointermove",
-  (e) => {
-    const x = (e.clientX / window.innerWidth - 0.5) * 12;
-    const y = (e.clientY / window.innerHeight - 0.5) * 12;
-    document.querySelector(".orb-a")?.style.setProperty("transform", `translate(${x}px, ${y}px)`);
-    document.querySelector(".orb-b")?.style.setProperty("transform", `translate(${-x}px, ${-y}px)`);
-  },
-  { passive: true }
-);
+document.querySelectorAll("[data-toggle-password]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const input = btn.parentElement && btn.parentElement.querySelector("input");
+    if (!input) return;
+    input.type = input.type === "password" ? "text" : "password";
+  });
+});
+
+const authForm = document.getElementById("auth-form");
+if (authForm) {
+  authForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const note = document.getElementById("auth-note");
+    if (note) note.classList.add("show");
+  });
+}
+
+const contactForm = document.getElementById("contact-form");
+if (contactForm) {
+  contactForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const note = document.getElementById("contact-note");
+    if (note) note.classList.add("show");
+  });
+}
