@@ -32,13 +32,31 @@ struct TextOverlay: Identifiable, Equatable {
     var start: Double
     var duration: Double
     var position: UnitPoint
+    var fontSize: CGFloat
+    var textColor: Color
+    var boxFill: Color
+    var showBox: Bool
 
-    init(id: UUID = UUID(), text: String, start: Double, duration: Double = 2.5, position: UnitPoint = .bottom) {
+    init(
+        id: UUID = UUID(),
+        text: String,
+        start: Double,
+        duration: Double = 2.5,
+        position: UnitPoint = .bottom,
+        fontSize: CGFloat = 36,
+        textColor: Color = .white,
+        boxFill: Color = .black.opacity(0.65),
+        showBox: Bool = true
+    ) {
         self.id = id
         self.text = text
         self.start = start
         self.duration = duration
         self.position = position
+        self.fontSize = fontSize
+        self.textColor = textColor
+        self.boxFill = boxFill
+        self.showBox = showBox
     }
 }
 
@@ -63,6 +81,11 @@ struct VideoEditorView: View {
     @State private var isDropTargeted = false
     @State private var overlayDraft = "Title"
     @State private var overlayStart: Double = 0
+    @State private var overlayFontSize: CGFloat = 36
+    @State private var overlayTextColor: Color = .white
+    @State private var overlayBoxColor: Color = .black.opacity(0.7)
+    @State private var overlayShowBox = true
+    @State private var stillDuration: Double = 3
     @State private var captionDraft = ""
     @State private var voiceoverURL: URL?
     @State private var isRecordingVO = false
@@ -70,6 +93,8 @@ struct VideoEditorView: View {
     @State private var includeCaptionsInExport = true
     @State private var includeVoiceover = true
     @State private var scriptDraft = ""
+    @State private var showShortcuts = false
+    @FocusState private var editorFocused: Bool
 
     private var timelineDuration: Double {
         clips.reduce(0) { $0 + $1.usableDuration }
@@ -98,14 +123,121 @@ struct VideoEditorView: View {
             bottomBar
         }
         .background(EditorTheme.canvasBackground)
-        .onAppear { setup() }
+        .focusable()
+        .focused($editorFocused)
+        .onAppear {
+            setup()
+            editorFocused = true
+        }
         .onDisappear { teardown() }
-        .onDrop(of: [.fileURL, .movie, .mpeg4Movie, .quickTimeMovie, .audio], isTargeted: $isDropTargeted) { providers in
+        .onDrop(of: DropImport.mediaTypes, isTargeted: $isDropTargeted) { providers in
             handleDrop(providers)
         }
         .overlay {
-            if isDropTargeted { DropOverlay(message: "Drop video or audio clips") }
+            if isDropTargeted {
+                DropOverlay(message: "Drop videos, screenshots, or audio")
+            }
         }
+        // Keyboard shortcuts
+        .onKeyPress(.space) {
+            togglePlay()
+            return .handled
+        }
+        .onKeyPress("s") {
+            splitAtPlayhead()
+            return .handled
+        }
+        .onKeyPress("t") {
+            addTextOverlay()
+            return .handled
+        }
+        .onKeyPress("c") {
+            Task { await autoCaption() }
+            return .handled
+        }
+        .onKeyPress("i") {
+            addClipsFromPicker()
+            return .handled
+        }
+        .onKeyPress(.delete) {
+            deleteSelectedClip()
+            return .handled
+        }
+        .onKeyPress(.leftArrow) {
+            seek(to: max(0, currentTime - 1))
+            return .handled
+        }
+        .onKeyPress(.rightArrow) {
+            seek(to: min(timelineDuration, currentTime + 1))
+            return .handled
+        }
+        .background {
+            Button("") { Task { await export() } }
+                .keyboardShortcut("e", modifiers: .command)
+                .opacity(0)
+            Button("") { showShortcuts.toggle() }
+                .keyboardShortcut("/", modifiers: .command)
+                .opacity(0)
+            Button("") { deleteSelectedClip() }
+                .keyboardShortcut(.delete, modifiers: [])
+                .opacity(0)
+        }
+        .sheet(isPresented: $showShortcuts) {
+            shortcutsSheet
+        }
+    }
+
+    private var shortcutsSheet: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Video Studio shortcuts").font(.title3.weight(.bold))
+            Group {
+                shortcutRow("Space", "Play / Pause")
+                shortcutRow("S", "Split at playhead")
+                shortcutRow("T", "Add text box at playhead")
+                shortcutRow("C", "AI captions")
+                shortcutRow("I", "Import clips / images")
+                shortcutRow("← / →", "Seek 1s")
+                shortcutRow("Delete", "Remove selected clip")
+                shortcutRow("⌘E", "Export")
+                shortcutRow("⌘/", "This help")
+            }
+            Text("Drop screenshots or videos from the sticky bar onto this window to stitch them.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.top, 6)
+            Button("Close") { showShortcuts = false }
+                .keyboardShortcut(.cancelAction)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(20)
+        .frame(width: 360)
+    }
+
+    private func shortcutRow(_ key: String, _ label: String) -> some View {
+        HStack {
+            Text(key).font(.body.monospaced().weight(.semibold)).frame(width: 90, alignment: .leading)
+            Text(label).foregroundStyle(.secondary)
+            Spacer()
+        }
+    }
+
+    private func togglePlay() {
+        if player?.timeControlStatus == .playing { player?.pause() } else { player?.play() }
+    }
+
+    private func addTextOverlay() {
+        overlays.append(
+            TextOverlay(
+                text: overlayDraft.isEmpty ? "Text" : overlayDraft,
+                start: currentTime,
+                duration: 2.5,
+                fontSize: overlayFontSize,
+                textColor: overlayTextColor,
+                boxFill: overlayBoxColor,
+                showBox: overlayShowBox
+            )
+        )
+        statusMessage = "Text box added at \(format(currentTime))"
     }
 
     // MARK: Top
@@ -124,10 +256,10 @@ struct VideoEditorView: View {
                     .lineLimit(1)
             }
             Spacer()
+            Button { showShortcuts = true } label: { Image(systemName: "keyboard") }
+                .help("Shortcuts ⌘/")
             Button { seek(to: max(0, currentTime - 1)) } label: { Image(systemName: "gobackward.1") }
-            Button {
-                if player?.timeControlStatus == .playing { player?.pause() } else { player?.play() }
-            } label: {
+            Button { togglePlay() } label: {
                 Image(systemName: player?.timeControlStatus == .playing ? "pause.fill" : "play.fill")
             }
             Button { seek(to: min(timelineDuration, currentTime + 1)) } label: { Image(systemName: "goforward.1") }
@@ -326,15 +458,43 @@ struct VideoEditorView: View {
                     Text("+\(captions.count - 12) more…").font(.caption2).foregroundStyle(.secondary)
                 }
 
-                EditorSectionHeader(title: "Text overlays")
-                TextField("Overlay text", text: $overlayDraft)
+                EditorSectionHeader(title: "Text boxes (T)")
+                TextField("Text", text: $overlayDraft)
                     .textFieldStyle(.roundedBorder)
-                Button("Add at Playhead") {
-                    overlays.append(TextOverlay(text: overlayDraft, start: currentTime))
-                    statusMessage = "Overlay added"
+                HStack {
+                    Text("Size").font(.caption)
+                    Slider(value: $overlayFontSize, in: 14...96)
+                    Text("\(Int(overlayFontSize))").font(.caption.monospacedDigit()).frame(width: 28)
                 }
-                .buttonStyle(.bordered)
-                .frame(maxWidth: .infinity)
+                ColorPicker("Text color", selection: $overlayTextColor)
+                Toggle("Background box", isOn: $overlayShowBox)
+                if overlayShowBox {
+                    ColorPicker("Box color", selection: $overlayBoxColor)
+                }
+                Button("Add text box at playhead (T)") { addTextOverlay() }
+                    .buttonStyle(.bordered)
+                    .frame(maxWidth: .infinity)
+                ForEach(overlays) { ov in
+                    HStack {
+                        Text(ov.text).font(.caption).lineLimit(1)
+                        Spacer()
+                        Text(format(ov.start)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                        Button(role: .destructive) { overlays.removeAll { $0.id == ov.id } } label: {
+                            Image(systemName: "xmark.circle")
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+
+                EditorSectionHeader(title: "Stitch stills")
+                HStack {
+                    Text("Still length").font(.caption)
+                    Slider(value: $stillDuration, in: 0.5...10, step: 0.5)
+                    Text(String(format: "%.1fs", stillDuration)).font(.caption.monospacedDigit())
+                }
+                Text("Drop screenshots from the sticky bar — they become \(String(format: "%.1f", stillDuration))s clips.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
 
                 EditorSectionHeader(title: "Voiceover")
                 HStack {
@@ -379,7 +539,7 @@ struct VideoEditorView: View {
 
     private var bottomBar: some View {
         HStack {
-            Text("Drop clips · Split · Captions · Voiceover · Export")
+            Text("Drop tiles here · Space play · S split · T text · ⌘E export · ⌘/ keys")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
@@ -394,6 +554,7 @@ struct VideoEditorView: View {
                 }
             }
             .buttonStyle(.borderedProminent)
+            .keyboardShortcut("e", modifiers: .command)
             .disabled(isExporting || clips.isEmpty)
         }
         .padding(12)
@@ -477,7 +638,7 @@ struct VideoEditorView: View {
 
     private func addClipsFromPicker() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.movie, .mpeg4Movie, .quickTimeMovie]
+        panel.allowedContentTypes = [.movie, .mpeg4Movie, .quickTimeMovie, .png, .jpeg, .heic, .tiff, .image]
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         if panel.runModal() == .OK {
@@ -486,27 +647,16 @@ struct VideoEditorView: View {
     }
 
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
-        var handled = false
-        for p in providers where p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-            handled = true
-            p.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
-                let url: URL?
-                if let data = item as? Data {
-                    url = URL(dataRepresentation: data, relativeTo: nil)
-                } else {
-                    url = item as? URL
-                }
-                guard let url else { return }
-                Task { await importURLs([url]) }
-            }
+        Task {
+            let urls = await DropImport.urls(from: providers)
+            await importURLs(urls)
         }
-        return handled
+        return true
     }
 
     private func importURLs(_ urls: [URL]) async {
         for url in urls {
-            let ext = url.pathExtension.lowercased()
-            if ["m4a", "mp3", "wav", "aac", "caf"].contains(ext) {
+            if DropImport.isAudio(url) {
                 await MainActor.run {
                     voiceoverURL = url
                     includeVoiceover = true
@@ -514,6 +664,26 @@ struct VideoEditorView: View {
                 }
                 continue
             }
+            if DropImport.isImage(url) {
+                do {
+                    statusMessage = "Stitching still…"
+                    let videoURL = try await StillClipFactory.makeVideo(from: url, durationSeconds: stillDuration)
+                    let clip = TimelineClip(
+                        url: videoURL,
+                        name: "Still · \(url.lastPathComponent)",
+                        duration: stillDuration
+                    )
+                    await MainActor.run {
+                        clips.append(clip)
+                        selectedClipID = clip.id
+                        statusMessage = "Added still \(url.lastPathComponent) (\(String(format: "%.1f", stillDuration))s)"
+                    }
+                } catch {
+                    await MainActor.run { statusMessage = "Still import failed: \(error.localizedDescription)" }
+                }
+                continue
+            }
+            // Video
             let asset = AVURLAsset(url: url)
             let d = (try? await asset.load(.duration)).map { CMTimeGetSeconds($0) } ?? 0
             let dur = d.isFinite ? d : 0
@@ -684,24 +854,61 @@ struct VideoEditorView: View {
         videoLayer.frame = parent.bounds
         parent.addSublayer(videoLayer)
 
-        func addTextLayer(_ text: String, start: Double, duration: Double, yFactor: CGFloat) {
+        func addTextBox(
+            _ text: String,
+            start: Double,
+            duration: Double,
+            yFactor: CGFloat,
+            fontSize: CGFloat,
+            textColor: NSColor,
+            boxColor: NSColor?,
+            showBox: Bool
+        ) {
+            let boxH = max(48, fontSize * 1.6)
+            let frame = CGRect(x: 40, y: size.height * yFactor, width: size.width - 80, height: boxH)
+
+            if showBox, let boxColor {
+                let box = CALayer()
+                box.backgroundColor = boxColor.cgColor
+                box.cornerRadius = 10
+                box.frame = frame
+                box.opacity = 0
+                let appear = CABasicAnimation(keyPath: "opacity")
+                appear.fromValue = 0
+                appear.toValue = 1
+                appear.beginTime = AVCoreAnimationBeginTimeAtZero + start
+                appear.duration = 0.12
+                appear.fillMode = .forwards
+                appear.isRemovedOnCompletion = false
+                box.add(appear, forKey: "in")
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = 1
+                fade.toValue = 0
+                fade.beginTime = AVCoreAnimationBeginTimeAtZero + start + duration
+                fade.duration = 0.18
+                fade.fillMode = .forwards
+                fade.isRemovedOnCompletion = false
+                box.add(fade, forKey: "out")
+                parent.addSublayer(box)
+            }
+
             let textLayer = CATextLayer()
             textLayer.string = text
-            textLayer.font = NSFont.boldSystemFont(ofSize: 42)
-            textLayer.fontSize = 42
-            textLayer.foregroundColor = NSColor.white.cgColor
+            textLayer.font = NSFont.boldSystemFont(ofSize: fontSize)
+            textLayer.fontSize = fontSize
+            textLayer.foregroundColor = textColor.cgColor
             textLayer.alignmentMode = .center
             textLayer.contentsScale = 2
-            textLayer.frame = CGRect(x: 40, y: size.height * yFactor, width: size.width - 80, height: 70)
+            textLayer.frame = frame.insetBy(dx: 12, dy: 6)
             textLayer.opacity = 0
-            textLayer.shadowOpacity = 0.8
+            textLayer.shadowOpacity = showBox ? 0 : 0.85
             textLayer.shadowRadius = 4
 
             let appear = CABasicAnimation(keyPath: "opacity")
             appear.fromValue = 0
             appear.toValue = 1
             appear.beginTime = AVCoreAnimationBeginTimeAtZero + start
-            appear.duration = 0.15
+            appear.duration = 0.12
             appear.fillMode = .forwards
             appear.isRemovedOnCompletion = false
             textLayer.add(appear, forKey: "in")
@@ -710,7 +917,7 @@ struct VideoEditorView: View {
             fade.fromValue = 1
             fade.toValue = 0
             fade.beginTime = AVCoreAnimationBeginTimeAtZero + start + duration
-            fade.duration = 0.2
+            fade.duration = 0.18
             fade.fillMode = .forwards
             fade.isRemovedOnCompletion = false
             textLayer.add(fade, forKey: "out")
@@ -719,11 +926,30 @@ struct VideoEditorView: View {
 
         if includeCaptionsInExport {
             for cap in captions {
-                addTextLayer(cap.text, start: cap.start, duration: max(0.4, cap.end - cap.start), yFactor: 0.12)
+                addTextBox(
+                    cap.text,
+                    start: cap.start,
+                    duration: max(0.4, cap.end - cap.start),
+                    yFactor: 0.10,
+                    fontSize: 34,
+                    textColor: .white,
+                    boxColor: NSColor.black.withAlphaComponent(0.7),
+                    showBox: true
+                )
             }
         }
         for ov in overlays {
-            addTextLayer(ov.text, start: ov.start, duration: ov.duration, yFactor: 0.55)
+            let y: CGFloat = ov.position == .top ? 0.72 : (ov.position == .center ? 0.42 : 0.12)
+            addTextBox(
+                ov.text,
+                start: ov.start,
+                duration: ov.duration,
+                yFactor: y,
+                fontSize: ov.fontSize,
+                textColor: NSColor(ov.textColor),
+                boxColor: NSColor(ov.boxFill),
+                showBox: ov.showBox
+            )
         }
 
         videoComp.animationTool = AVVideoCompositionCoreAnimationTool(

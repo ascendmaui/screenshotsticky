@@ -139,6 +139,14 @@ struct StickyTileCard: View {
                         Image(systemName: item.kind == .video ? "video.fill" : "photo")
                             .foregroundStyle(.secondary)
                     }
+                    // Transparent drag layer (AppKit) for reliable cross-app DnD
+                    FileDragSource(
+                        fileURL: item.fileURL,
+                        kind: item.kind,
+                        onClick: onSingleClick,
+                        onDoubleClick: onDoubleClick
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .frame(width: width, height: width * 0.65)
                 .clipped()
@@ -149,6 +157,10 @@ struct StickyTileCard: View {
                     Text(item.kind == .video ? "Video" : "Shot")
                         .font(.system(size: 10, weight: .medium))
                     Spacer()
+                    Image(systemName: "hand.draw")
+                        .font(.system(size: 8))
+                        .foregroundStyle(.secondary)
+                        .opacity(isHovering ? 1 : 0.35)
                     if total > 6 && stackIndex == 0 {
                         Text("×\(total)")
                             .font(.system(size: 9, weight: .bold, design: .rounded))
@@ -160,6 +172,9 @@ struct StickyTileCard: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
                 .background(.ultraThinMaterial)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { onDoubleClick() }
+                .onTapGesture(count: 1) { onSingleClick() }
             }
             .frame(width: width)
             .background(.ultraThinMaterial)
@@ -184,12 +199,6 @@ struct StickyTileCard: View {
             }
         }
         .onHover { isHovering = $0 }
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2) { onDoubleClick() }
-        .onTapGesture(count: 1) { onSingleClick() }
-        .onDrag {
-            NSItemProvider(contentsOf: item.fileURL) ?? NSItemProvider()
-        }
         .contextMenu {
             Button("Quick Look") { onSingleClick() }
             Button("Edit…") { onDoubleClick() }
@@ -203,7 +212,7 @@ struct StickyTileCard: View {
             Divider()
             Button("Remove Tile", role: .destructive) { onDismiss() }
         }
-        .help("Click: preview · Double-click: edit · Drag to drop")
+        .help("Drag into any app or Studio · Click preview · Double-click edit")
     }
 
     private func copyToClipboard(_ item: CaptureItem) {

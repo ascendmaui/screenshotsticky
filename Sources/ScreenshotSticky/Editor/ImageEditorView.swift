@@ -54,6 +54,8 @@ struct DrawableAnnotation: Identifiable, Equatable {
     var text: String
     var fontSize: CGFloat
     var number: Int
+    var showBox: Bool
+    var boxFill: Color
 
     init(
         id: UUID = UUID(),
@@ -63,7 +65,9 @@ struct DrawableAnnotation: Identifiable, Equatable {
         lineWidth: CGFloat,
         text: String = "",
         fontSize: CGFloat = 22,
-        number: Int = 1
+        number: Int = 1,
+        showBox: Bool = false,
+        boxFill: Color = .black.opacity(0.7)
     ) {
         self.id = id
         self.tool = tool
@@ -73,6 +77,8 @@ struct DrawableAnnotation: Identifiable, Equatable {
         self.text = text
         self.fontSize = fontSize
         self.number = number
+        self.showBox = showBox
+        self.boxFill = boxFill
     }
 }
 
@@ -98,6 +104,8 @@ struct ImageEditorView: View {
     @State private var isDraggingCrop = false
     @State private var textDraft = "Label"
     @State private var fontSize: CGFloat = 22
+    @State private var textShowBox = true
+    @State private var textBoxFill: Color = .black.opacity(0.75)
     @State private var canvasSize: CGSize = .zero
     @State private var undoStack: [ImageSnapshot] = []
     @State private var redoStack: [ImageSnapshot] = []
@@ -145,11 +153,11 @@ struct ImageEditorView: View {
             baseImage = NSImage(contentsOf: item.fileURL)
             Task { await loadSuggestions() }
         }
-        .onDrop(of: [.fileURL, .png, .jpeg, .tiff], isTargeted: $isDropTargeted) { providers in
+        .onDrop(of: DropImport.mediaTypes, isTargeted: $isDropTargeted) { providers in
             handleDrop(providers)
         }
         .overlay {
-            if isDropTargeted { DropOverlay(message: "Drop image to replace canvas") }
+            if isDropTargeted { DropOverlay(message: "Drop screenshot / image from sticky bar") }
         }
     }
 
@@ -259,10 +267,14 @@ struct ImageEditorView: View {
                 labeledSlider("Width", value: $lineWidth, range: 1...28)
 
                 if tool == .text || tool == .number {
-                    EditorSectionHeader(title: "Text")
+                    EditorSectionHeader(title: "Text box")
                     TextField("Text", text: $textDraft)
                         .textFieldStyle(.roundedBorder)
-                    labeledSlider("Size", value: $fontSize, range: 12...72)
+                    labeledSlider("Size", value: $fontSize, range: 12...96)
+                    Toggle("Background box", isOn: $textShowBox)
+                    if textShowBox {
+                        ColorPicker("Box fill", selection: $textBoxFill)
+                    }
                 }
 
                 EditorSectionHeader(title: "Adjust")
@@ -389,6 +401,8 @@ struct ImageEditorView: View {
             var ann = DrawableAnnotation(tool: .text, points: [point], color: color, lineWidth: lineWidth)
             ann.text = textDraft
             ann.fontSize = fontSize
+            ann.showBox = textShowBox
+            ann.boxFill = textBoxFill
             annotations.append(ann)
         case .number:
             pushUndo()
@@ -537,29 +551,21 @@ struct ImageEditorView: View {
     }
 
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
-        for p in providers {
-            if p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-                p.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
-                    let url: URL?
-                    if let data = item as? Data {
-                        url = URL(dataRepresentation: data, relativeTo: nil)
-                    } else if let u = item as? URL {
-                        url = u
-                    } else {
-                        url = nil
-                    }
-                    guard let url, let img = NSImage(contentsOf: url) else { return }
-                    DispatchQueue.main.async {
+        Task {
+            let urls = await DropImport.urls(from: providers)
+            for url in urls where DropImport.isImage(url) {
+                if let img = NSImage(contentsOf: url) {
+                    await MainActor.run {
                         pushUndo()
                         baseImage = img
                         annotations.removeAll()
                         status = "Loaded \(url.lastPathComponent)"
                     }
+                    break
                 }
-                return true
             }
         }
-        return false
+        return true
     }
 
     // MARK: Save / crop bake
@@ -689,8 +695,25 @@ struct ImageEditorView: View {
                 .font: NSFont.systemFont(ofSize: ann.fontSize * avg, weight: .semibold),
                 .foregroundColor: NSColor(ann.color)
             ]
+            let str = ann.text as NSString
+            let textSize = str.size(withAttributes: attrs)
             let pt = CGPoint(x: p.x * scaleX, y: (canvasH - p.y) * scaleY - ann.fontSize * avg)
-            (ann.text as NSString).draw(at: pt, withAttributes: attrs)
+            if ann.showBox {
+                let pad: CGFloat = 8 * avg
+                let bubble = CGRect(
+                    x: pt.x - pad,
+                    y: pt.y - pad / 2,
+                    width: textSize.width + pad * 2,
+                    height: textSize.height + pad
+                )
+                NSColor(ann.boxFill).setFill()
+                NSBezierPath(roundedRect: bubble, xRadius: 6 * avg, yRadius: 6 * avg).fill()
+                NSColor.black.setStroke()
+                let border = NSBezierPath(roundedRect: bubble, xRadius: 6 * avg, yRadius: 6 * avg)
+                border.lineWidth = 1.25 * avg
+                border.stroke()
+            }
+            str.draw(at: pt, withAttributes: attrs)
         case .number:
             guard let p = ann.points.first else { return }
             let r: CGFloat = 14 * avg
@@ -814,6 +837,13 @@ struct ImageCanvasView: View {
             }
         case .text:
             guard let p = ann.points.first else { return }
+            let approxW = CGFloat(ann.text.count) * ann.fontSize * 0.55 + 20
+            let approxH = ann.fontSize + 14
+            if ann.showBox {
+                let box = CGRect(x: p.x - 8, y: p.y - 4, width: approxW, height: approxH)
+                ctx.fill(Path(roundedRect: box, cornerRadius: 6), with: .color(ann.boxFill))
+                ctx.stroke(Path(roundedRect: box, cornerRadius: 6), with: .color(.black), lineWidth: 1.25)
+            }
             ctx.draw(
                 Text(ann.text).font(.system(size: ann.fontSize, weight: .semibold)).foregroundColor(ann.color),
                 at: p,
