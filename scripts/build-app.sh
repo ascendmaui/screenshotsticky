@@ -11,12 +11,54 @@ CONTENTS="$APP_DIR/Contents"
 MACOS="$CONTENTS/MacOS"
 RESOURCES="$CONTENTS/Resources"
 ENTITLEMENTS="$ROOT/Resources/ScreenshotSticky.entitlements"
+SOURCE_PLIST="$ROOT/Resources/Info.plist"
 
 # Default: ad-hoc sign (launches reliably without a provisioning profile).
-# Optional: SIGN_IDENTITY="Developer ID Application: …" for a stable Team ID.
+# Optional: SIGN_IDENTITY="Developer ID Application: …" for distribution.
 # Note: bare "Apple Development" identities often fail to launch (error 163)
 # without an Xcode-managed provisioning profile for this bundle id.
 SIGN_IDENTITY="${SIGN_IDENTITY:-}"
+
+# Version stamping (prevents drift vs git tags):
+#   APP_VERSION  → CFBundleShortVersionString (e.g. 1.1.0)
+#   APP_BUILD    → CFBundleVersion (e.g. GitHub Actions run number)
+# When unset, APP_VERSION is derived from an exact git tag (v*) if present.
+APP_VERSION="${APP_VERSION:-}"
+APP_BUILD="${APP_BUILD:-}"
+
+resolve_version() {
+  if [[ -n "$APP_VERSION" ]]; then
+    return
+  fi
+  local tag=""
+  if tag="$(git describe --tags --exact-match 2>/dev/null)"; then
+    if [[ "$tag" == v* ]]; then
+      APP_VERSION="${tag#v}"
+      echo "→ Version from git tag: $APP_VERSION"
+    fi
+  fi
+}
+
+stamp_plist_versions() {
+  local plist="$1"
+  if [[ -z "$APP_VERSION" && -z "$APP_BUILD" ]]; then
+    return
+  fi
+  if [[ ! -x /usr/libexec/PlistBuddy ]]; then
+    echo "⚠ PlistBuddy unavailable; skipping version stamp"
+    return
+  fi
+  if [[ -n "$APP_VERSION" ]]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $APP_VERSION" "$plist"
+    echo "→ Stamped CFBundleShortVersionString=$APP_VERSION"
+  fi
+  if [[ -n "$APP_BUILD" ]]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $APP_BUILD" "$plist"
+    echo "→ Stamped CFBundleVersion=$APP_BUILD"
+  fi
+}
+
+resolve_version
 
 echo "→ Building $APP_NAME (release)…"
 swift build -c release 2>&1
@@ -36,7 +78,8 @@ mkdir -p "$MACOS" "$RESOURCES"
 
 cp "$BIN" "$MACOS/$APP_NAME"
 chmod +x "$MACOS/$APP_NAME"
-cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
+cp "$SOURCE_PLIST" "$CONTENTS/Info.plist"
+stamp_plist_versions "$CONTENTS/Info.plist"
 echo -n "APPL????" > "$CONTENTS/PkgInfo"
 if [[ -f "$ROOT/Resources/AppIcon.icns" ]]; then
   cp "$ROOT/Resources/AppIcon.icns" "$RESOURCES/AppIcon.icns"
@@ -45,12 +88,22 @@ fi
 echo "→ Signing…"
 if [[ -n "$SIGN_IDENTITY" ]]; then
   echo "   identity: $SIGN_IDENTITY"
-  codesign --force --deep --sign "$SIGN_IDENTITY" \
-    --entitlements "$ENTITLEMENTS" \
-    --timestamp=none \
-    "$APP_DIR"
+  # Developer ID distribution requires hardened runtime + Apple timestamp for notarization.
+  if [[ "$SIGN_IDENTITY" == "Developer ID"* ]]; then
+    codesign --force --deep \
+      --options runtime \
+      --timestamp \
+      --sign "$SIGN_IDENTITY" \
+      --entitlements "$ENTITLEMENTS" \
+      "$APP_DIR"
+  else
+    codesign --force --deep --sign "$SIGN_IDENTITY" \
+      --entitlements "$ENTITLEMENTS" \
+      --timestamp=none \
+      "$APP_DIR"
+  fi
 else
-  echo "   ad-hoc (path-stable under /Applications)"
+  echo "   ad-hoc (local development; not for distribution)"
   codesign --force --deep --sign - \
     --entitlements "$ENTITLEMENTS" \
     "$APP_DIR"
@@ -68,11 +121,15 @@ if [[ "${INSTALL_TO_APPLICATIONS:-1}" == "1" ]]; then
   fi
   cp -R "$APP_DIR" "/Applications/${APP_NAME}.app"
   xattr -cr "/Applications/${APP_NAME}.app" 2>/dev/null || true
+  echo "✓ Built: $APP_DIR"
+  echo "  Also:  /Applications/${APP_NAME}.app"
+  echo ""
+  echo "Run:  open /Applications/${APP_NAME}.app"
+else
+  echo "✓ Built: $APP_DIR"
+  echo ""
+  echo "Run:  open $APP_DIR"
 fi
 
-echo "✓ Built: $APP_DIR"
-echo "  Also:  /Applications/${APP_NAME}.app"
-echo ""
-echo "Run:  open /Applications/${APP_NAME}.app"
 echo "If permissions glitch after rebuild: System Settings → Privacy →"
 echo "  toggle Accessibility / Screen Recording / Input Monitoring off→on once."
