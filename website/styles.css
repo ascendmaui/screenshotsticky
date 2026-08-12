@@ -313,6 +313,7 @@ button, input, textarea { font-family: inherit; }
   display: flex;
   flex-direction: column;
   gap: 10px;
+  overflow: hidden;
 }
 .feature-card h3 { font-size: 1.12rem; }
 .feature-card p { color: var(--muted); font-size: 0.92rem; }
@@ -763,6 +764,11 @@ button, input, textarea { font-family: inherit; }
   color: #fff;
   min-height: 280px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+}
+.studio-mock.studio-mini {
+  min-height: 0;
+  height: 88px;
+  box-shadow: none;
 }
 .studio-mock .bar {
   display: flex;
