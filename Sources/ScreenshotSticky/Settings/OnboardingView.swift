@@ -152,6 +152,8 @@ struct OnboardingView: View {
         }
         .padding(20)
         .frame(width: 520)
+        .background(EditorTheme.canvasBackground)
+        .preferredColorScheme(.light)
         .onAppear {
             // Silent status only — launch path already requested once if needed
             perms.refresh()
@@ -225,6 +227,7 @@ final class OnboardingWindowController {
         window.center()
         window.isReleasedWhenClosed = false
         window.level = .floating
+        GlassStyle.applyLightChrome(to: window)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         self.window = window

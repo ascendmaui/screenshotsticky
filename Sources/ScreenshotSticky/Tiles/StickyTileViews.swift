@@ -176,26 +176,19 @@ struct StickyTileCard: View {
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
-                .background(.ultraThinMaterial)
+                .background(Color.white.opacity(0.38))
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) { onDoubleClick() }
                 .onTapGesture(count: 1) { onSingleClick() }
             }
             .frame(width: width)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.white.opacity(0.28))
-                    )
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(GlassStyle.panelBackground(corner: 16))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.7), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.86), lineWidth: 1)
             )
-            .shadow(color: Color.purple.opacity(0.18), radius: isHovering ? 14 : 10, y: 5)
+            .shadow(color: GlassStyle.lilac.opacity(0.22), radius: isHovering ? 16 : 10, y: 6)
             .scaleEffect(isHovering ? 1.02 : 1.0)
             .animation(.easeOut(duration: 0.12), value: isHovering)
 

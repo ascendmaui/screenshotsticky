@@ -7,17 +7,39 @@ struct SettingsView: View {
     @State private var recordingAction: HotkeyAction?
     @State private var monitor: Any?
 
+    @State private var tab = 0
+
     var body: some View {
-        TabView {
-            generalTab
-                .tabItem { Label("General", systemImage: "folder") }
-            shortcutsTab
-                .tabItem { Label("Shortcuts", systemImage: "keyboard") }
-            aboutTab
-                .tabItem { Label("About", systemImage: "info.circle") }
+        VStack(spacing: 16) {
+            HStack {
+                Image(systemName: "pin.fill")
+                    .foregroundStyle(GlassStyle.lilac)
+                Text("Settings")
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(GlassStyle.ink)
+                Spacer()
+                Picker("", selection: $tab) {
+                    Text("General").tag(0)
+                    Text("Shortcuts").tag(1)
+                    Text("About").tag(2)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 260)
+            }
+
+            Group {
+                switch tab {
+                case 1: shortcutsTab
+                case 2: aboutTab
+                default: generalTab
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .padding(20)
-        .frame(width: 520, height: 420)
+        .padding(22)
+        .frame(width: 560, height: 500)
+        .background(EditorTheme.canvasBackground)
+        .preferredColorScheme(.light)
         .onDisappear { stopRecordingHotkey() }
     }
 
@@ -162,7 +184,7 @@ struct SettingsView: View {
             }
             .font(.body.monospaced())
             Spacer()
-            Text("Version 1.0.0")
+            Text("Version 1.2.0 · Notarized Developer ID")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -255,9 +277,10 @@ final class SettingsWindowController {
         let window = NSWindow(contentViewController: hosting)
         window.title = "ScreenshotSticky Settings"
         window.styleMask = [.titled, .closable, .miniaturizable]
-        window.setContentSize(NSSize(width: 540, height: 460))
+        window.setContentSize(NSSize(width: 580, height: 520))
         window.center()
         window.isReleasedWhenClosed = false
+        GlassStyle.applyLightChrome(to: window)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         self.window = window

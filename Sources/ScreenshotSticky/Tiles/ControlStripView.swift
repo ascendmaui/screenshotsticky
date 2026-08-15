@@ -31,6 +31,7 @@ struct ControlStripView: View {
             }
         }
         .animation(.spring(response: 0.32, dampingFraction: 0.86), value: chrome.isMinimized)
+        .preferredColorScheme(.light)
     }
 
     // MARK: - Minimized pill
@@ -63,9 +64,9 @@ struct ControlStripView: View {
                 }
                 Image(systemName: "chevron.up")
                     .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(Color.black.opacity(0.45))
+                    .foregroundStyle(GlassStyle.muted)
             }
-            .foregroundStyle(Color.black.opacity(0.78))
+            .foregroundStyle(GlassStyle.ink.opacity(0.86))
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -84,15 +85,18 @@ struct ControlStripView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: 8) {
                 HStack(spacing: 6) {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(GlassStyle.lilac)
                     Text("Sticky")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Color.black.opacity(0.72))
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundStyle(GlassStyle.ink.opacity(0.88))
                     Spacer(minLength: 0)
                     if !store.items.isEmpty {
                         Button(action: onClearAll) {
                             Image(systemName: "trash")
                                 .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(Color.black.opacity(0.55))
+                                .foregroundStyle(GlassStyle.muted)
                         }
                         .buttonStyle(.plain)
                         .help("Clear tiles")
@@ -102,15 +106,15 @@ struct ControlStripView: View {
                     } label: {
                         Image(systemName: "minus")
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(Color.black.opacity(0.65))
+                            .foregroundStyle(GlassStyle.ink.opacity(0.7))
                             .frame(width: 24, height: 24)
                             .background(
                                 Circle()
-                                    .fill(Color.white.opacity(0.28))
+                                    .fill(Color.white.opacity(0.62))
                             )
                             .overlay(
                                 Circle()
-                                    .strokeBorder(Color.white.opacity(0.6), lineWidth: 1)
+                                    .strokeBorder(Color.white.opacity(0.9), lineWidth: 1)
                             )
                     }
                     .buttonStyle(.plain)
@@ -170,7 +174,7 @@ struct ControlStripView: View {
 
                 Text("A drag · S drag · ⌃⌥Space")
                     .font(.system(size: 9, design: .monospaced))
-                    .foregroundStyle(Color.black.opacity(0.45))
+                    .foregroundStyle(GlassStyle.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(padding)
@@ -197,7 +201,7 @@ struct ControlStripView: View {
             } else {
                 Text("Captures appear here.\nA = box shot · S = box rec")
                     .font(.caption)
-                    .foregroundStyle(Color.black.opacity(0.48))
+                    .foregroundStyle(GlassStyle.muted)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(12)
@@ -222,22 +226,26 @@ struct ControlStripView: View {
                 .font(.system(size: 12, weight: .semibold))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
-                .foregroundStyle(prominent || destructive ? Color.white : Color.black.opacity(0.82))
+                .foregroundStyle(prominent || destructive ? Color.white : GlassStyle.ink.opacity(0.88))
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(
                             destructive
-                                ? AnyShapeStyle(Color.red.opacity(0.82))
+                                ? AnyShapeStyle(Color.red.opacity(0.86))
                                 : prominent
-                                    ? AnyShapeStyle(LinearGradient(colors: [Color(red: 0.42, green: 0.48, blue: 1), Color(red: 0.55, green: 0.4, blue: 1)], startPoint: .leading, endPoint: .trailing))
-                                    : AnyShapeStyle(Color.white.opacity(0.28))
+                                    ? AnyShapeStyle(LinearGradient(
+                                        colors: [GlassStyle.ink, Color(red: 0.20, green: 0.16, blue: 0.28)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    ))
+                                    : AnyShapeStyle(GlassStyle.chipFill())
                         )
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.55), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.78), lineWidth: 1)
                 )
-                .shadow(color: Color.black.opacity(prominent ? 0.12 : 0.05), radius: 6, y: 2)
+                .shadow(color: Color.black.opacity(prominent ? 0.16 : 0.05), radius: 6, y: 2)
         }
         .buttonStyle(.plain)
     }
@@ -248,16 +256,16 @@ struct ControlStripView: View {
                 Image(systemName: systemImage)
                 Text(title).font(.system(size: 9, weight: .semibold))
             }
-            .foregroundStyle(Color.black.opacity(0.78))
+            .foregroundStyle(GlassStyle.ink.opacity(0.82))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
             .background(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(Color.white.opacity(0.22))
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(GlassStyle.chipFill(GlassStyle.lilacSoft))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.5), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.8), lineWidth: 1)
             )
         }
         .buttonStyle(.plain)

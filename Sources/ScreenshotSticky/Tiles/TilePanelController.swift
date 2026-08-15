@@ -186,6 +186,7 @@ final class TilePanelController: NSObject {
         window.center()
         window.level = .floating
         window.isReleasedWhenClosed = false
+        GlassStyle.applyLightChrome(to: window)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         previewWindow = window
@@ -216,6 +217,7 @@ final class TilePanelController: NSObject {
         window.minSize = NSSize(width: 900, height: 600)
         window.center()
         window.isReleasedWhenClosed = false
+        GlassStyle.applyLightChrome(to: window)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         imageEditorWindow = window
@@ -239,6 +241,7 @@ final class TilePanelController: NSObject {
         window.minSize = NSSize(width: 960, height: 680)
         window.center()
         window.isReleasedWhenClosed = false
+        GlassStyle.applyLightChrome(to: window)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         videoEditorWindow = window

@@ -132,6 +132,7 @@ struct VideoEditorView: View {
             bottomBar
         }
         .background(EditorTheme.canvasBackground)
+        .preferredColorScheme(.light)
         .focusable()
         .focused($editorFocused)
         .onAppear {
@@ -287,7 +288,7 @@ struct VideoEditorView: View {
 
     private var preview: some View {
         ZStack {
-            Color.black.opacity(0.9)
+            Color(red: 0.16, green: 0.16, blue: 0.20)
             if let player {
                 SafeVideoPlayerView(player: player)
             } else {
@@ -553,6 +554,8 @@ struct VideoEditorView: View {
                 .foregroundStyle(.secondary)
             Spacer()
             Button("Cancel", action: onCancel)
+                .buttonStyle(.plain)
+                .foregroundStyle(GlassStyle.muted)
             Button {
                 Task { await export() }
             } label: {
@@ -563,6 +566,7 @@ struct VideoEditorView: View {
                 }
             }
             .buttonStyle(.borderedProminent)
+            .tint(GlassStyle.ink)
             .keyboardShortcut("e", modifiers: .command)
             .disabled(isExporting || clips.isEmpty)
         }

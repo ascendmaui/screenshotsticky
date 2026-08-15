@@ -151,6 +151,7 @@ struct ImageEditorView: View {
             bottomBar
         }
         .background(EditorTheme.canvasBackground)
+        .preferredColorScheme(.light)
         .onAppear {
             baseImage = NSImage(contentsOf: item.fileURL)
             Task { await loadSuggestions() }
@@ -383,8 +384,11 @@ struct ImageEditorView: View {
             Spacer()
             Button("Cancel", action: onCancel)
                 .keyboardShortcut(.cancelAction)
+                .buttonStyle(.plain)
+                .foregroundStyle(GlassStyle.muted)
             Button("Save Copy") { save() }
                 .buttonStyle(.borderedProminent)
+                .tint(GlassStyle.ink)
                 .keyboardShortcut(.defaultAction)
         }
         .padding(12)

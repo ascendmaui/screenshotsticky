@@ -1,42 +1,48 @@
 import SwiftUI
 import AppKit
 
-/// Clear glass — translucent, subtle blur, crisp rim.
-/// Not milky frosted; desktop shows through.
+/// Glossy frosted glass — light, specular, lavender-tinted (product mock look).
 enum GlassStyle {
-    static let corner: CGFloat = 18
-    static let borderWidth: CGFloat = 1
-    static let softBorder = Color.white.opacity(0.65)
-    static let fill = Color.white.opacity(0.08)
+    static let corner: CGFloat = 22
+    static let borderWidth: CGFloat = 1.15
 
-    /// Clear desktop-blur glass for floating panels.
+    static let ink = Color(red: 0.12, green: 0.11, blue: 0.16)
+    static let muted = Color(red: 0.38, green: 0.35, blue: 0.44)
+    static let lilac = Color(red: 0.55, green: 0.48, blue: 0.78)
+    static let lilacSoft = Color(red: 0.78, green: 0.72, blue: 0.92)
+    static let peach = Color(red: 0.95, green: 0.82, blue: 0.76)
+    static let mint = Color(red: 0.74, green: 0.90, blue: 0.84)
+    static let cream = Color(red: 0.97, green: 0.95, blue: 0.99)
+
+    static let softBorder = Color.white.opacity(0.78)
+    static let fill = Color.white.opacity(0.28)
+
+    /// Desktop-blur glossy glass for floating panels.
     static func panelBackground(corner: CGFloat = corner) -> some View {
         ZStack {
-            // Thin real blur of content behind the window
-            GlassBackdrop(corner: corner, style: .clear)
+            GlassBackdrop(corner: corner, style: .soft)
 
-            // Barely-there tint so it reads as glass, not a hole
             RoundedRectangle(cornerRadius: corner, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(0.14),
-                            Color.white.opacity(0.04),
-                            Color.white.opacity(0.02)
+                            Color.white.opacity(0.62),
+                            Color.white.opacity(0.28),
+                            lilacSoft.opacity(0.18)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
 
-            // Top specular highlight (glass edge catch-light)
+            // Specular catch-light along the top edge
             RoundedRectangle(cornerRadius: corner, style: .continuous)
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(0.85),
-                            Color.white.opacity(0.28),
-                            Color.white.opacity(0.12)
+                            Color.white.opacity(0.98),
+                            Color.white.opacity(0.45),
+                            lilac.opacity(0.22)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
@@ -44,27 +50,25 @@ enum GlassStyle {
                     lineWidth: borderWidth
                 )
 
-            // Soft inner rim — depth without frost
-            RoundedRectangle(cornerRadius: corner - 0.5, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5)
-                .padding(1)
+            RoundedRectangle(cornerRadius: max(0, corner - 1.2), style: .continuous)
+                .strokeBorder(Color.white.opacity(0.35), lineWidth: 0.6)
+                .padding(1.4)
         }
         .compositingGroup()
-        .shadow(color: Color.black.opacity(0.14), radius: 18, y: 8)
-        .shadow(color: Color.black.opacity(0.06), radius: 4, y: 1)
+        .shadow(color: Color(red: 0.35, green: 0.28, blue: 0.5).opacity(0.18), radius: 22, y: 10)
+        .shadow(color: Color.black.opacity(0.08), radius: 4, y: 1)
     }
 
-    /// Capsule-friendly clear glass (minimized pill).
     static func pillBackground() -> some View {
         ZStack {
-            GlassBackdrop(corner: 999, isCapsule: true, style: .clear)
+            GlassBackdrop(corner: 999, isCapsule: true, style: .soft)
 
             Capsule()
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(0.16),
-                            Color.white.opacity(0.04)
+                            Color.white.opacity(0.70),
+                            Color.white.opacity(0.28)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -75,8 +79,8 @@ enum GlassStyle {
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(0.88),
-                            Color.white.opacity(0.22)
+                            Color.white.opacity(0.98),
+                            Color.white.opacity(0.32)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
@@ -85,7 +89,27 @@ enum GlassStyle {
                 )
         }
         .compositingGroup()
-        .shadow(color: Color.black.opacity(0.14), radius: 12, y: 5)
+        .shadow(color: Color(red: 0.35, green: 0.28, blue: 0.5).opacity(0.16), radius: 14, y: 6)
+    }
+
+    static func chipFill(_ tint: Color = .white) -> LinearGradient {
+        LinearGradient(
+            colors: [Color.white.opacity(0.72), tint.opacity(0.35)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    /// Force light glass chrome on titled windows (studios, settings).
+    static func applyLightChrome(to window: NSWindow) {
+        window.appearance = NSAppearance(named: .vibrantLight)
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = NSColor(calibratedRed: 0.94, green: 0.93, blue: 0.97, alpha: 1)
+        window.isOpaque = false
+        if let cv = window.contentView {
+            cv.wantsLayer = true
+            cv.layer?.backgroundColor = NSColor.clear.cgColor
+        }
     }
 }
 
@@ -105,20 +129,15 @@ extension View {
     }
 }
 
-// MARK: - AppKit clear-glass backdrop
-
 enum GlassBackdropStyle {
-    /// Thin, see-through blur
     case clear
-    /// Slightly denser (rarely used)
     case soft
 }
 
-/// NSVisualEffectView that blurs desktop content behind a floating panel.
 struct GlassBackdrop: NSViewRepresentable {
     var corner: CGFloat = GlassStyle.corner
     var isCapsule: Bool = false
-    var style: GlassBackdropStyle = .clear
+    var style: GlassBackdropStyle = .soft
 
     func makeNSView(context: Context) -> NSVisualEffectView {
         let v = ClippingVisualEffectView()
@@ -131,22 +150,16 @@ struct GlassBackdrop: NSViewRepresentable {
     }
 
     private func configure(_ v: NSVisualEffectView) {
-        // Light glass even in dark mode
         v.appearance = NSAppearance(named: .vibrantLight)
-
         switch style {
         case .clear:
-            // Thinner materials read clearer than .hudWindow / .sidebar
             v.material = .headerView
-            // Let more of the desktop show through the blur layer
-            v.alphaValue = 0.72
+            v.alphaValue = 0.82
         case .soft:
-            v.material = .menu
-            v.alphaValue = 0.88
+            v.material = .popover
+            v.alphaValue = 0.94
         }
-
         v.blendingMode = .behindWindow
-        // Stay blurred even when the panel isn’t key
         v.state = .active
         v.wantsLayer = true
         v.layer?.masksToBounds = true
@@ -167,7 +180,6 @@ struct GlassBackdrop: NSViewRepresentable {
     }
 }
 
-/// Updates capsule corner radius when bounds change.
 private final class ClippingVisualEffectView: NSVisualEffectView {
     var usesCapsule = false
     var fixedCorner: CGFloat = GlassStyle.corner
@@ -186,7 +198,6 @@ private final class ClippingVisualEffectView: NSVisualEffectView {
         }
     }
 
-    /// Avoid the system painting an opaque fill under the material.
     override var allowsVibrancy: Bool { true }
 }
 
@@ -194,16 +205,16 @@ final class GlassVisualEffectView: NSVisualEffectView {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         appearance = NSAppearance(named: .vibrantLight)
-        material = .headerView
+        material = .popover
         blendingMode = .behindWindow
         state = .active
-        alphaValue = 0.72
+        alphaValue = 0.94
         wantsLayer = true
         layer?.cornerRadius = GlassStyle.corner
         layer?.cornerCurve = .continuous
         layer?.masksToBounds = true
         layer?.borderWidth = 1
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.55).cgColor
+        layer?.borderColor = NSColor.white.withAlphaComponent(0.7).cgColor
     }
 
     required init?(coder: NSCoder) {
@@ -217,10 +228,10 @@ struct GlassBackgroundNSView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
         let v = NSVisualEffectView()
         v.appearance = NSAppearance(named: .vibrantLight)
-        v.material = .headerView
+        v.material = .popover
         v.blendingMode = .behindWindow
         v.state = .active
-        v.alphaValue = 0.72
+        v.alphaValue = 0.94
         v.wantsLayer = true
         v.layer?.cornerRadius = corner
         v.layer?.cornerCurve = .continuous
@@ -230,9 +241,9 @@ struct GlassBackgroundNSView: NSViewRepresentable {
 
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
         nsView.layer?.cornerRadius = corner
-        nsView.material = .headerView
+        nsView.material = .popover
         nsView.state = .active
         nsView.blendingMode = .behindWindow
-        nsView.alphaValue = 0.72
+        nsView.alphaValue = 0.94
     }
 }
