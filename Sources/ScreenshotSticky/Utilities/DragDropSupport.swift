@@ -37,32 +37,59 @@ final class DragSourceView: NSView, NSDraggingSource {
     var onDoubleClick: (() -> Void)?
     private var mouseDownPoint: NSPoint?
     private var didDrag = false
+    private var isDraggingSession = false
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
+        // Transparent views default mouseDownCanMoveWindow=true, which steals
+        // the gesture for window move when the panel is movable by background.
+        // Force hit-testing and event ownership for file drag-out.
+        layer?.backgroundColor = NSColor.clear.cgColor
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// Critical: keep tile drags from moving the floating sticky window.
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    /// Non-activating panel still needs first-click to reach this view.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        // Transparent overlay: still claim hits inside bounds so SwiftUI
+        // siblings / window-background move don't win the mouse.
+        guard !isHidden, alphaValue > 0.01 else { return nil }
+        return bounds.contains(point) ? self : nil
+    }
+
     override func mouseDown(with event: NSEvent) {
+        // Stop window-background movement from competing with our gesture.
+        window?.disableCursorRects()
         mouseDownPoint = convert(event.locationInWindow, from: nil)
         didDrag = false
-        if event.clickCount == 2 {
+        isDraggingSession = false
+        if event.clickCount >= 2 {
             onDoubleClick?()
             mouseDownPoint = nil
+            return
         }
+        // Track until dragged or released (works even if window is not key).
     }
 
     override func mouseDragged(with event: NSEvent) {
+        guard !isDraggingSession else { return }
         guard let start = mouseDownPoint else { return }
         let p = convert(event.locationInWindow, from: nil)
         let dist = hypot(p.x - start.x, p.y - start.y)
-        guard dist > 4, let url = fileURL else { return }
+        guard dist > 3, let url = fileURL else { return }
         // Prevent re-entrant drag sessions from further mouseDragged events
         didDrag = true
+        isDraggingSession = true
         mouseDownPoint = nil
         beginDrag(url: url, event: event)
     }
@@ -73,6 +100,8 @@ final class DragSourceView: NSView, NSDraggingSource {
         }
         mouseDownPoint = nil
         didDrag = false
+        isDraggingSession = false
+        window?.enableCursorRects()
     }
 
     private func beginDrag(url: URL, event: NSEvent) {
@@ -143,6 +172,13 @@ final class DragSourceView: NSView, NSDraggingSource {
 
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
         context == .outsideApplication ? [.copy] : [.copy, .move, .generic]
+    }
+
+    func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) {
+        isDraggingSession = false
+        didDrag = false
+        mouseDownPoint = nil
+        window?.enableCursorRects()
     }
 }
 

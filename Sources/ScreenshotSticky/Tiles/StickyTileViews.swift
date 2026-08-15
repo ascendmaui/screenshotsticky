@@ -139,16 +139,21 @@ struct StickyTileCard: View {
                         Image(systemName: item.kind == .video ? "video.fill" : "photo")
                             .foregroundStyle(.secondary)
                     }
-                    // Transparent drag layer (AppKit) for reliable cross-app DnD
+                    // Transparent drag layer (AppKit) for reliable cross-app DnD.
+                    // Must sit above the image and fill the tile so it owns the mouse
+                    // (floating panel uses isMovableByWindowBackground).
                     FileDragSource(
                         fileURL: item.fileURL,
                         kind: item.kind,
                         onClick: onSingleClick,
                         onDoubleClick: onDoubleClick
                     )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(width: width, height: width * 0.65)
+                    .contentShape(Rectangle())
+                    .allowsHitTesting(true)
                 }
                 .frame(width: width, height: width * 0.65)
+                .contentShape(Rectangle())
                 .clipped()
 
                 HStack(spacing: 4) {

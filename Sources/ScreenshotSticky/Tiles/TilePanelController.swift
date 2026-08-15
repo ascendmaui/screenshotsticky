@@ -63,11 +63,14 @@ final class TilePanelController: NSObject {
         panel.backgroundColor = .clear
         panel.hasShadow = false // glass draws its own soft shadow
         panel.hidesOnDeactivate = false
-        panel.becomesKeyOnlyIfNeeded = true
+        // Become key on click so tile drag sessions track reliably
+        panel.becomesKeyOnlyIfNeeded = false
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         // Transparent window so NSVisualEffectView can blur desktop behind it
         panel.contentView = hosting
+        // Move window by dragging empty chrome; tile views override
+        // mouseDownCanMoveWindow = false so file drag-out still works.
         panel.isMovableByWindowBackground = true
         panel.ignoresMouseEvents = false
         panel.acceptsMouseMovedEvents = true
