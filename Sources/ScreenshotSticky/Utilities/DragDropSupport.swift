@@ -61,6 +61,7 @@ final class DragSourceView: NSView, NSDraggingSource {
         let p = convert(event.locationInWindow, from: nil)
         let dist = hypot(p.x - start.x, p.y - start.y)
         guard dist > 4, let url = fileURL else { return }
+        // Prevent re-entrant drag sessions from further mouseDragged events
         didDrag = true
         mouseDownPoint = nil
         beginDrag(url: url, event: event)
@@ -75,35 +76,69 @@ final class DragSourceView: NSView, NSDraggingSource {
     }
 
     private func beginDrag(url: URL, event: NSEvent) {
-        // NSURL is NSPasteboardWriting — most reliable for Finder / Slack / Studio drops
-        var writers: [NSPasteboardWriting] = [url as NSURL]
-        if kind == .screenshot, let img = NSImage(contentsOf: url) {
-            writers.append(img)
+        // File must exist; NSURL alone is the most reliable writer for Finder / Slack / Studio
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+
+        // One item only. Extra items without a valid non-zero draggingFrame crash on
+        // macOS 26 in -[NSDraggingItem setDraggingFrame:] during beginDraggingSession.
+        let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+
+        let previewSize = NSSize(width: 120, height: 80)
+        let loc = convert(event.locationInWindow, from: nil)
+        // Frame must be non-empty or AppKit aborts (SIGABRT)
+        var frame = NSRect(
+            x: loc.x - previewSize.width / 2,
+            y: loc.y - previewSize.height / 2,
+            width: max(1, previewSize.width),
+            height: max(1, previewSize.height)
+        )
+        if !frame.width.isFinite || !frame.height.isFinite || frame.isNull || frame.isInfinite {
+            frame = NSRect(x: 0, y: 0, width: previewSize.width, height: previewSize.height)
         }
 
-        let items: [NSDraggingItem] = writers.enumerated().map { index, writer in
-            let item = NSDraggingItem(pasteboardWriter: writer)
-            if index == 0 {
-                let preview: NSImage
-                if let img = NSImage(contentsOf: url) {
-                    let size = NSSize(width: 120, height: 80)
-                    preview = NSImage(size: size, flipped: false) { rect in
-                        NSColor.white.setFill()
-                        rect.fill()
-                        img.draw(in: rect.insetBy(dx: 2, dy: 2), from: .zero, operation: .copy, fraction: 1)
-                        NSColor.black.setStroke()
-                        NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6).stroke()
-                        return true
-                    }
-                } else {
-                    preview = NSImage(size: NSSize(width: 96, height: 64))
-                }
-                item.setDraggingFrame(NSRect(origin: .zero, size: preview.size), contents: preview)
+        let preview = makeDragPreview(url: url, size: previewSize)
+        item.setDraggingFrame(frame, contents: preview)
+
+        beginDraggingSession(with: [item], event: event, source: self)
+    }
+
+    private func makeDragPreview(url: URL, size: NSSize) -> NSImage {
+        let safe = NSSize(width: max(1, size.width), height: max(1, size.height))
+        if kind == .screenshot, let img = NSImage(contentsOf: url), img.size.width > 0, img.size.height > 0 {
+            let preview = NSImage(size: safe, flipped: false) { rect in
+                NSColor.windowBackgroundColor.setFill()
+                rect.fill()
+                let inset = rect.insetBy(dx: 2, dy: 2)
+                img.draw(in: inset, from: .zero, operation: .copy, fraction: 1)
+                NSColor.separatorColor.setStroke()
+                let path = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6)
+                path.lineWidth = 1
+                path.stroke()
+                return true
             }
-            return item
+            if preview.size.width >= 1, preview.size.height >= 1 {
+                return preview
+            }
         }
-
-        beginDraggingSession(with: items, event: event, source: self)
+        // Video / fallback: solid icon-like tile (never zero-size)
+        let fallback = NSImage(size: safe, flipped: false) { rect in
+            NSColor.controlAccentColor.withAlphaComponent(0.85).setFill()
+            NSBezierPath(roundedRect: rect, xRadius: 8, yRadius: 8).fill()
+            let symbol = NSImage(systemSymbolName: "film", accessibilityDescription: nil)
+                ?? NSImage(systemSymbolName: "doc", accessibilityDescription: nil)
+            if let symbol {
+                let s = NSSize(width: 28, height: 28)
+                let r = NSRect(
+                    x: rect.midX - s.width / 2,
+                    y: rect.midY - s.height / 2,
+                    width: s.width,
+                    height: s.height
+                )
+                symbol.draw(in: r, from: .zero, operation: .sourceOver, fraction: 1)
+            }
+            return true
+        }
+        return fallback
     }
 
     func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
