@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import ScreenshotStickyCore
 
 /// Always-on-top floating strip on the left edge (controls + tiles).
 @MainActor
@@ -33,6 +34,7 @@ final class TilePanelController: NSObject {
             settings: AppSettings.shared,
             recorder: ScreenRecorder.shared,
             perms: PermissionsManager.shared,
+            chrome: StickyChromeState.shared,
             onScreenshot: { [weak self] in self?.onScreenshot?() },
             onToggleRecord: { [weak self] in self?.onToggleRecord?() },
             onRegionShot: { [weak self] in self?.onRegionShot?() },
@@ -59,16 +61,21 @@ final class TilePanelController: NSObject {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        panel.hasShadow = false // glass draws its own soft shadow
         panel.hidesOnDeactivate = false
         panel.becomesKeyOnlyIfNeeded = true
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
-        // Transparent window; SwiftUI draws frosted glass + black border
+        // Transparent window so NSVisualEffectView can blur desktop behind it
         panel.contentView = hosting
         panel.isMovableByWindowBackground = true
         panel.ignoresMouseEvents = false
         panel.acceptsMouseMovedEvents = true
+        // Allow vibrancy / material sampling through the panel
+        if let content = panel.contentView {
+            content.wantsLayer = true
+            content.layer?.backgroundColor = NSColor.clear.cgColor
+        }
 
         self.panel = panel
         panel.orderFrontRegardless()
@@ -78,51 +85,83 @@ final class TilePanelController: NSObject {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.relayout() }
+            MainActor.assumeIsolated {
+                self?.relayout()
+            }
         }
         NotificationCenter.default.addObserver(
             forName: .recordingStateChanged,
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.relayout() }
+            MainActor.assumeIsolated {
+                self?.relayout()
+            }
         }
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.relayout() }
+            MainActor.assumeIsolated {
+                self?.relayout()
+            }
+        }
+
+        // Resize when minimized / expanded
+        NotificationCenter.default.addObserver(
+            forName: .stickyChromeChanged,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.relayout(animated: true)
+            }
         }
 
         relayout()
     }
 
-    func relayout() {
+    func relayout(animated: Bool = false) {
         guard let panel else { return }
         let screen = NSScreen.main?.visibleFrame
             ?? NSScreen.screens.first?.visibleFrame
             ?? .init(x: 0, y: 0, width: 1280, height: 800)
 
         let settings = AppSettings.shared
-        let count = TileStore.shared.items.count
-        let width = settings.tileWidth + 44
-
-        // Header controls ~200pt + tiles
-        let controlsH: CGFloat = 200
-        let cardH = settings.tileWidth * 0.65 + 28 + 10
-        let tilesH = count == 0 ? 60 : CGFloat(min(count, settings.maxVisibleTiles)) * cardH + 16
-        let height = min(controlsH + tilesH, screen.height - 40)
-
-        let frame = NSRect(
-            x: screen.minX + 12,
-            y: screen.maxY - height - 16,
-            width: width,
-            height: height
+        let size = StickyChromeState.shared.logic.panelSize(
+            tileWidth: settings.tileWidth,
+            itemCount: TileStore.shared.items.count,
+            maxVisibleTiles: settings.maxVisibleTiles,
+            screenHeight: screen.height
         )
-        panel.setFrame(frame, display: true, animate: false)
+        let width = size.width
+        let height = size.height
+        let minimized = StickyChromeState.shared.isMinimized
+
+        // Keep roughly the same top-left when toggling so the pill doesn’t jump
+        let current = panel.frame
+        let preferX: CGFloat
+        let preferY: CGFloat
+        if animated, current.width > 1, current.height > 1 {
+            preferX = current.origin.x
+            preferY = minimized
+                ? current.maxY - height
+                : current.maxY - height
+        } else {
+            preferX = screen.minX + 12
+            preferY = screen.maxY - height - 16
+        }
+
+        var originX = preferX
+        var originY = preferY
+        // Clamp to visible frame
+        originX = min(max(originX, screen.minX + 4), screen.maxX - width - 4)
+        originY = min(max(originY, screen.minY + 4), screen.maxY - height - 4)
+
+        let frame = NSRect(x: originX, y: originY, width: width, height: height)
+        panel.setFrame(frame, display: true, animate: animated)
         panel.orderFrontRegardless()
-        // Keep visible even when other apps focus
         panel.level = .statusBar
     }
 

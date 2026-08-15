@@ -4,14 +4,23 @@ import AppKit
 enum EditorTheme {
     static let toolbarHeight: CGFloat = 48
     static let sidebarWidth: CGFloat = 260
-    static let corner: CGFloat = 10
+    static let corner: CGFloat = 12
 
+    /// Clear-glass-adjacent studio chrome (matches sticky product language).
     static var panelBackground: Color {
-        Color(nsColor: .controlBackgroundColor).opacity(0.55)
+        Color.white.opacity(0.08)
     }
 
     static var canvasBackground: Color {
-        Color(nsColor: .underPageBackgroundColor)
+        Color(red: 0.08, green: 0.09, blue: 0.12)
+    }
+
+    static var glassFill: Color {
+        Color.white.opacity(0.12)
+    }
+
+    static var glassStroke: Color {
+        Color.white.opacity(0.28)
     }
 }
 

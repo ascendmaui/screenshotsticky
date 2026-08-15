@@ -1,0 +1,57 @@
+{
+  "name": "screenshotsticky-windows",
+  "version": "1.2.0",
+  "description": "ScreenshotSticky for Windows — capture, sticky tiles, Image/Video Studio",
+  "main": "src/main.js",
+  "author": "ScreenshotSticky",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node src/core.test.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win nsis portable",
+    "dist:ci": "electron-builder --win nsis portable --publish never"
+  },
+  "build": {
+    "appId": "com.screenshotsticky.windows",
+    "productName": "ScreenshotSticky",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "renderer/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "ScreenshotSticky-Windows-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "ScreenshotSticky"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  }
+}

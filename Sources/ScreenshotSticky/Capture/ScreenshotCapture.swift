@@ -205,7 +205,7 @@ final class ScreenshotCapture {
         return CGDirectDisplayID(num.uint32Value)
     }
 
-    static func timestampedName(prefix: String, ext: String) -> String {
+    nonisolated static func timestampedName(prefix: String, ext: String) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss-SSS"
         return "\(prefix)_\(formatter.string(from: Date())).\(ext)"

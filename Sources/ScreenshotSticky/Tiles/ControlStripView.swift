@@ -1,12 +1,13 @@
 import SwiftUI
 import AppKit
 
-/// Always-visible left-edge HUD: frosted glass, black border, rounded corners.
+/// Floating sticky strip — full glass panel or compact pill when minimized.
 struct ControlStripView: View {
     @ObservedObject var store: TileStore
     @ObservedObject var settings: AppSettings
     @ObservedObject var recorder: ScreenRecorder
     @ObservedObject var perms: PermissionsManager
+    @ObservedObject var chrome: StickyChromeState
 
     var onScreenshot: () -> Void
     var onToggleRecord: () -> Void
@@ -22,12 +23,99 @@ struct ControlStripView: View {
     private let padding: CGFloat = 10
 
     var body: some View {
+        Group {
+            if chrome.isMinimized {
+                minimizedPill
+            } else {
+                expandedStrip
+            }
+        }
+        .animation(.spring(response: 0.32, dampingFraction: 0.86), value: chrome.isMinimized)
+    }
+
+    // MARK: - Minimized pill
+
+    private var minimizedPill: some View {
+        Button {
+            chrome.expand()
+        } label: {
+            HStack(spacing: 8) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: "camera.viewfinder")
+                        .font(.system(size: 13, weight: .semibold))
+                    if recorder.isRecording {
+                        Circle()
+                            .fill(Color.red)
+                            .frame(width: 7, height: 7)
+                            .offset(x: 4, y: -3)
+                    }
+                }
+                Text("Sticky")
+                    .font(.system(size: 12, weight: .bold))
+                    .lineLimit(1)
+                if !store.items.isEmpty {
+                    Text("\(store.items.count)")
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color(red: 0.35, green: 0.3, blue: 0.85))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.white.opacity(0.55)))
+                }
+                Image(systemName: "chevron.up")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Color.black.opacity(0.45))
+            }
+            .foregroundStyle(Color.black.opacity(0.78))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(GlassStyle.pillBackground())
+            .clipShape(Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help("Expand sticky strip")
+        .padding(3)
+    }
+
+    // MARK: - Expanded strip
+
+    private var expandedStrip: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(spacing: 8) {
-                Text("Sticky")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.primary.opacity(0.85))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 6) {
+                    Text("Sticky")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color.black.opacity(0.72))
+                    Spacer(minLength: 0)
+                    if !store.items.isEmpty {
+                        Button(action: onClearAll) {
+                            Image(systemName: "trash")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(Color.black.opacity(0.55))
+                        }
+                        .buttonStyle(.plain)
+                        .help("Clear tiles")
+                    }
+                    Button {
+                        chrome.minimize()
+                    } label: {
+                        Image(systemName: "minus")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.black.opacity(0.65))
+                            .frame(width: 24, height: 24)
+                            .background(
+                                Circle()
+                                    .fill(Color.white.opacity(0.28))
+                            )
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(Color.white.opacity(0.6), lineWidth: 1)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .help("Minimize to floating pill")
+                }
 
                 glassButton(title: "Screenshot", systemImage: "camera.fill", prominent: true, action: onScreenshot)
                     .help("Full screen · or press A then drag a box")
@@ -75,30 +163,20 @@ struct ControlStripView: View {
                             .fill(Color.orange.opacity(0.12))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(Color.black, lineWidth: 1)
+                                    .strokeBorder(Color.white.opacity(0.5), lineWidth: 1)
                             )
                     )
                 }
 
-                HStack {
-                    Text("A drag · S drag · ⌃⌥Space")
-                        .font(.system(size: 9, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    if !store.items.isEmpty {
-                        Button(action: onClearAll) {
-                            Image(systemName: "trash")
-                                .font(.system(size: 10))
-                        }
-                        .buttonStyle(.plain)
-                        .help("Clear tiles")
-                    }
-                }
+                Text("A drag · S drag · ⌃⌥Space")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(Color.black.opacity(0.45))
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(padding)
 
             if !store.items.isEmpty {
-                Divider().background(Color.black.opacity(0.4))
+                Divider().opacity(0.2)
                 ScrollView(.vertical, showsIndicators: false) {
                     LazyVStack(spacing: spacing) {
                         ForEach(Array(store.items.enumerated()), id: \.element.id) { index, item in
@@ -119,7 +197,7 @@ struct ControlStripView: View {
             } else {
                 Text("Captures appear here.\nA = box shot · S = box rec")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.black.opacity(0.48))
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .padding(12)
@@ -128,15 +206,8 @@ struct ControlStripView: View {
             Spacer(minLength: 0)
         }
         .frame(width: settings.tileWidth + padding * 2 + 16)
-        .background(
-            GlassBackgroundNSView(corner: GlassStyle.corner)
-        )
+        .background(GlassStyle.panelBackground(corner: GlassStyle.corner))
         .clipShape(RoundedRectangle(cornerRadius: GlassStyle.corner, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: GlassStyle.corner, style: .continuous)
-                .strokeBorder(Color.black, lineWidth: GlassStyle.borderWidth)
-        )
-        .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
     }
 
     private func glassButton(
@@ -151,15 +222,22 @@ struct ControlStripView: View {
                 .font(.system(size: 12, weight: .semibold))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 9)
-                .foregroundStyle(prominent || destructive ? Color.white : Color.primary)
+                .foregroundStyle(prominent || destructive ? Color.white : Color.black.opacity(0.82))
                 .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(destructive ? Color.red.opacity(0.85) : prominent ? Color.accentColor.opacity(0.9) : Color.white.opacity(0.1))
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(
+                            destructive
+                                ? AnyShapeStyle(Color.red.opacity(0.82))
+                                : prominent
+                                    ? AnyShapeStyle(LinearGradient(colors: [Color(red: 0.42, green: 0.48, blue: 1), Color(red: 0.55, green: 0.4, blue: 1)], startPoint: .leading, endPoint: .trailing))
+                                    : AnyShapeStyle(Color.white.opacity(0.28))
+                        )
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.black, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.55), lineWidth: 1)
                 )
+                .shadow(color: Color.black.opacity(prominent ? 0.12 : 0.05), radius: 6, y: 2)
         }
         .buttonStyle(.plain)
     }
@@ -170,15 +248,16 @@ struct ControlStripView: View {
                 Image(systemName: systemImage)
                 Text(title).font(.system(size: 9, weight: .semibold))
             }
+            .foregroundStyle(Color.black.opacity(0.78))
             .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
             .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(Color.white.opacity(0.08))
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(Color.white.opacity(0.22))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(Color.black, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.5), lineWidth: 1)
             )
         }
         .buttonStyle(.plain)

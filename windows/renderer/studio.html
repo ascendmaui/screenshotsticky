@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' file: data: blob:; media-src 'self' file: blob:;" />
+  <title>Studio</title>
+  <link rel="stylesheet" href="studio.css" />
+</head>
+<body>
+  <header>
+    <h1 id="title">Studio</h1>
+    <div class="actions">
+      <button id="btn-export" class="primary">Export</button>
+      <button id="btn-close">Close</button>
+    </div>
+  </header>
+  <main>
+    <section id="image-studio" class="hidden">
+      <aside class="tools">
+        <button data-tool="draw" class="active">Pen</button>
+        <button data-tool="rect">Rect</button>
+        <button data-tool="text">Text</button>
+        <button data-tool="crop">Crop</button>
+        <label>Color <input id="color" type="color" value="#ff3b30" /></label>
+        <label>Width <input id="lw" type="range" min="1" max="16" value="3" /></label>
+        <label>Brightness <input id="bright" type="range" min="-100" max="100" value="0" /></label>
+        <label>Contrast <input id="contrast" type="range" min="50" max="150" value="100" /></label>
+      </aside>
+      <div class="canvas-wrap">
+        <canvas id="canvas"></canvas>
+      </div>
+    </section>
+    <section id="video-studio" class="hidden">
+      <div class="video-wrap">
+        <video id="video" controls></video>
+      </div>
+      <aside class="tools">
+        <label>In <input id="vin" type="number" step="0.1" min="0" value="0" /></label>
+        <label>Out <input id="vout" type="number" step="0.1" min="0" value="0" /></label>
+        <button id="btn-set-in">Set in @ playhead</button>
+        <button id="btn-set-out">Set out @ playhead</button>
+        <button id="btn-split">Split at playhead</button>
+        <label>Caption <input id="cap" type="text" placeholder="On-screen text" /></label>
+        <button id="btn-add-cap">Add caption at playhead</button>
+        <ul id="caps"></ul>
+        <p id="vstatus" class="muted"></p>
+      </aside>
+    </section>
+  </main>
+  <script src="studio.js"></script>
+</body>
+</html>

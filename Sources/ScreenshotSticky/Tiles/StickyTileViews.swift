@@ -177,13 +177,20 @@ struct StickyTileCard: View {
                 .onTapGesture(count: 1) { onSingleClick() }
             }
             .frame(width: width)
-            .background(.ultraThinMaterial)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.black, lineWidth: 1.25)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.white.opacity(0.28))
+                    )
             )
-            .shadow(color: .black.opacity(0.35), radius: isHovering ? 12 : 8, y: 4)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.7), lineWidth: 1)
+            )
+            .shadow(color: Color.purple.opacity(0.18), radius: isHovering ? 14 : 10, y: 5)
             .scaleEffect(isHovering ? 1.02 : 1.0)
             .animation(.easeOut(duration: 0.12), value: isHovering)
 
@@ -236,13 +243,15 @@ struct VisualEffectView: NSViewRepresentable {
         let v = NSVisualEffectView()
         v.material = material
         v.blendingMode = blendingMode
-        v.state = .followsWindowActiveState
+        // Floating strip is rarely key; keep blur active
+        v.state = .active
         return v
     }
 
     func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
         nsView.material = material
         nsView.blendingMode = blendingMode
+        nsView.state = .active
     }
 }
 

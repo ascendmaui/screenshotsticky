@@ -2,122 +2,130 @@
 
 **Website:** [screenshotsticky.vercel.app](https://screenshotsticky.vercel.app)
 
+Fast **screenshots** and **screen recordings** that pin as always-on-top sticky tiles — drag into Slack, Mail, Finder, or open **Image Studio** / **Video Studio**.
 
-Fast **screenshots** and **screen recordings** for macOS that pin as always-on-top sticky tiles on the left edge of your screen — drag them into Slack, Mail, Finder, or open them to edit.
+| Platform | Status |
+|----------|--------|
+| **macOS 14+ Apple Silicon** | Production — **Developer ID signed + notarized** |
+| **Windows x64** | Production installer (Electron companion) |
 
-**Requirements:** macOS 14+ · Apple Silicon (`arm64`) only — MacBook Pro M1 / M1 Max / M2 / M3 / M4, etc.
+## Download
 
-## Download (other Mac)
+### Mac (recommended)
+
+1. [**ScreenshotSticky-macOS-arm64.zip**](https://github.com/johnmatveyev-lab/ScreenshotSticky/releases/latest/download/ScreenshotSticky-macOS-arm64.zip) (notarized)
+2. Unzip → drag **ScreenshotSticky.app** into **Applications**
+3. Open the app
+4. Grant **Screen & System Audio Recording** when asked  
+   (System Settings → Privacy & Security → Screen & System Audio Recording)
+
+Gatekeeper should accept the app as **Notarized Developer ID**. If macOS still prompts once, right-click → **Open**.
+
+### Windows
 
 1. Open the latest **[Release](https://github.com/johnmatveyev-lab/ScreenshotSticky/releases/latest)**
-2. Download **`ScreenshotSticky-macOS-arm64.zip`**
-3. Unzip, then drag **`ScreenshotSticky.app`** into **Applications**
-4. First open (Gatekeeper): right-click the app → **Open** → **Open**
-5. Grant **Screen & System Audio Recording** when asked  
-   (System Settings → Privacy & Security → Screen & System Audio Recording → enable ScreenshotSticky)
-
-If macOS still blocks the app after a non-notarized or ad-hoc build, clear quarantine as a fallback:
-
-```bash
-xattr -cr /Applications/ScreenshotSticky.app
-open /Applications/ScreenshotSticky.app
-```
+2. Download **`ScreenshotSticky-Windows-*-x64.exe`** (NSIS installer)
+3. Run the installer and launch **ScreenshotSticky**
 
 ## Features
 
-- Full-screen high-quality PNG screenshots
-- Screen recording with system audio (ScreenCaptureKit)
-- Sticky tiles on the left: stack, drag-out, single-click preview, double-click edit
-- Simple image editor (crop, pen, text, shapes)
-- Simple video editor (trim, split, append, text overlay)
-- Menu bar + Dock icons
-- Custom save folders and rebindable shortcuts
+- Full-screen + **region** screenshot / record (`A` drag · `S` drag)
+- Clear glass sticky strip with **minimize → floating pill**
+- Sticky tiles: preview, dismiss, drag-out, double-click → studios
+- **Image Studio:** crop, annotate, adjust, PNG export
+- **Video Studio:** trim/split, captions/overlays, export
+- Menu bar + Dock, custom folders & shortcuts
+- macOS: ScreenCaptureKit · Windows: desktop capture via Electron
 
-## Default shortcuts
+## Default shortcuts (macOS)
 
 | Action | Shortcut |
 |--------|----------|
-| Screenshot | `⌃⌥ Space` (Control + Option + Space) |
+| Screenshot | `⌃⌥ Space` |
 | Toggle recording | `⌃⌥ ↑` |
-| Hold to record | Hold `⌃⌥ ↓` (release to stop) |
+| Hold to record | Hold `⌃⌥ ↓` |
+| Region screenshot | Press **A**, then drag a box |
+| Region record | Press **S**, then drag a box |
 
-Also accepted: `⌃⇧` + the same keys. Change bindings in **Settings → Shortcuts**.
+Change bindings in **Settings → Shortcuts**.
 
-> Note: Hardware `Fn` key combos are not available to third-party apps on modern macOS.
+## Build from source (macOS)
 
-## Build from source
-
-Requires macOS 14+ (Apple Silicon) and Apple Command Line Tools (or Xcode).
+Requires macOS 14+ (Apple Silicon) and Xcode / CLT.
 
 ```bash
 git clone https://github.com/johnmatveyev-lab/ScreenshotSticky.git
 cd ScreenshotSticky
-chmod +x scripts/build-app.sh
+chmod +x scripts/*.sh
 ./scripts/build-app.sh
 open dist/ScreenshotSticky.app
-# also installs to /Applications/ScreenshotSticky.app
 ```
 
-Optional Developer ID sign (local):
+### Tests
 
 ```bash
-SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./scripts/build-app.sh
+./scripts/run-tests.sh          # Core XCTest (needs full Xcode)
+cd windows && npm test          # Windows pure core tests
 ```
 
-## Release / notarization
+### Notarized release (local)
 
-Distribution builds are intended for **Developer ID + notarization** (outside the Mac App Store). CI lives in [`.github/workflows/release.yml`](.github/workflows/release.yml):
+```bash
+export SIGN_IDENTITY="Developer ID Application: John Mathews (L85AF3V872)"
+export APPLE_ID="you@example.com"
+export APPLE_TEAM_ID="L85AF3V872"
+export APPLE_APP_SPECIFIC_PASSWORD="xxxx-xxxx-xxxx-xxxx"
+INSTALL_TO_APPLICATIONS=0 ./scripts/build-app.sh
+./scripts/notarize.sh
+# → dist/ScreenshotSticky-macOS-arm64.zip (stapled)
+```
 
-- Trigger: push tag `v*` or **Actions → Release → Run workflow**
-- `workflow_dispatch` defaults to **dry_run** (ad-hoc build, skip notarize) so the workflow is usable before Apple secrets exist
-- Tag pushes stamp `CFBundleShortVersionString` from the tag and `CFBundleVersion` from the Actions run number (avoids plist drift)
+### Windows package
 
-**GitHub Actions secrets** (for a real notarized release):
+```bash
+./scripts/package-windows.sh
+# or: cd windows && npm install && npm run dist:ci
+```
+
+## CI / GitHub secrets (tag `v*`)
 
 | Secret | Purpose |
 |--------|---------|
-| `APPLE_DEVELOPER_ID_CERT_P12` | Base64-encoded Developer ID Application `.p12` |
+| `APPLE_DEVELOPER_ID_CERT_P12` | Base64 Developer ID Application `.p12` |
 | `APPLE_DEVELOPER_ID_CERT_PASSWORD` | Password for that `.p12` |
-| `APPLE_TEAM_ID` | 10-character Team ID |
-| `APPLE_SIGN_IDENTITY` | Optional full identity string override |
-| `APPLE_NOTARY_KEY` | Base64-encoded App Store Connect API `.p8` |
-| `APPLE_NOTARY_KEY_ID` | API key ID |
-| `APPLE_NOTARY_ISSUER` | Issuer UUID |
-| *or* `APPLE_ID` + `APPLE_APP_SPECIFIC_PASSWORD` | Alternate notarytool auth |
+| `APPLE_TEAM_ID` | Team ID |
+| `APPLE_SIGN_IDENTITY` | Optional full identity override |
+| `APPLE_ID` + `APPLE_APP_SPECIFIC_PASSWORD` | notarytool auth |
+| *or* `APPLE_NOTARY_KEY` + `KEY_ID` + `ISSUER` | App Store Connect API key |
 
-Local notarize after a Developer ID build:
+Workflow: [`.github/workflows/release.yml`](.github/workflows/release.yml) — unit tests, macOS zip, Windows installers.
 
-```bash
-INSTALL_TO_APPLICATIONS=0 SIGN_IDENTITY="Developer ID Application: …" ./scripts/build-app.sh
-# export APPLE_TEAM_ID and notary credentials (see scripts/notarize.sh header)
-./scripts/notarize.sh
-# → dist/ScreenshotSticky-macOS-arm64.zip
-```
-
-`scripts/notarize.sh` exits with a clear message if secrets are missing; it does not invent credentials.
-
-## Permissions
+## Permissions (macOS)
 
 | Permission | Required? | Why |
 |------------|-----------|-----|
-| **Screen & System Audio Recording** | Yes | Screenshots + video |
-| Accessibility | Optional | Extra global key monitoring (Carbon hotkeys work without it) |
-| Input Monitoring | Optional | CGEvent taps |
+| **Screen & System Audio Recording** | Yes | Capture |
+| Accessibility / Input Monitoring | Optional | Extra input hooks |
 
-If capture fails after an update: toggle the app **off → on** in Screen Recording settings, quit, and reopen.
+After rebuilds: toggle Screen Recording **off → on** if TCC glitches.
 
 ## Layout
 
 ```
 ScreenshotSticky/
 ├── Package.swift
-├── Sources/ScreenshotSticky/   # App source
-├── Resources/                  # Info.plist, icons, entitlements
-├── scripts/build-app.sh        # Release build → .app (+ optional Developer ID)
-├── scripts/notarize.sh         # notarytool submit → staple → zip
+├── Sources/ScreenshotSticky/       # macOS app
+├── Sources/ScreenshotStickyCore/   # Shared pure logic (tested)
+├── Tests/ScreenshotStickyTests/
+├── windows/                        # Windows Electron app
+├── website/                        # Marketing lander (Vercel)
+├── scripts/build-app.sh
+├── scripts/notarize.sh
+├── scripts/package-macos.sh
+├── scripts/package-windows.sh
 └── .github/workflows/release.yml
 ```
 
 ## License
 
-MIT — use freely on your machines.
+See [LICENSE](LICENSE).

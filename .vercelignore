@@ -1,0 +1,9 @@
+.build
+dist
+releases
+.git
+*.app
+Sources
+Package.swift
+Resources
+scripts

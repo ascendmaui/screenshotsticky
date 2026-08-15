@@ -30,7 +30,9 @@
 #     clear message if secrets are missing — no fake secrets are invented.
 #
 # Bundle ID: com.screenshotsticky.app
-# Artifact:  ScreenshotSticky-macOS-arm64.zip
+# Artifacts:
+#   ScreenshotSticky-macOS-arm64.zip
+#   ScreenshotSticky-Windows-*-x64.exe (NSIS + portable from windows job)
 
 name: Release
 
@@ -38,6 +40,8 @@ on:
   push:
     tags:
       - "v*"
+    branches:
+      - "release/**"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -49,13 +53,33 @@ permissions:
   contents: write
 
 jobs:
+  unit-tests:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: macOS Core unit tests
+        run: |
+          set -euo pipefail
+          chmod +x scripts/run-tests.sh
+          # Xcode on runner (not Command Line Tools alone)
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
+          export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+          ./scripts/run-tests.sh
+      - name: Windows core unit tests
+        run: |
+          set -euo pipefail
+          cd windows
+          npm install --no-fund --no-audit
+          npm test
+
   release:
+    needs: unit-tests
     runs-on: macos-14
     env:
       # Bundle / product
       APP_NAME: ScreenshotSticky
-      # dry_run only from workflow_dispatch; tag pushes always attempt a real release path
-      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
+      # Tag pushes attempt real notarize when secrets exist; branches / dry_run skip notarize
+      DRY_RUN: ${{ !startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
 
     steps:
       - name: Checkout
@@ -183,7 +207,7 @@ jobs:
         run: |
           set -euo pipefail
           ZIP="dist/${APP_NAME}-macOS-arm64.zip"
-          NOTES="ScreenshotSticky v${VERSION} (macOS 14+, Apple Silicon arm64 only)."
+          NOTES="ScreenshotSticky v${VERSION} — macOS 14+ arm64 + Windows x64 (see assets)."
           if [[ "${DRY_RUN}" == "true" ]]; then
             NOTES="${NOTES}"$'\n\n'"_Dry-run / ad-hoc build — not Developer ID signed or notarized._"
           fi
@@ -193,4 +217,50 @@ jobs:
             gh release create "v${VERSION}" "$ZIP" \
               --title "ScreenshotSticky v${VERSION}" \
               --notes "$NOTES"
+          fi
+
+  windows:
+    needs: unit-tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install & test
+        working-directory: windows
+        run: |
+          npm install --no-fund --no-audit
+          npm test
+      - name: Build Windows installers
+        working-directory: windows
+        run: npm run dist:ci
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScreenshotSticky-Windows-x64
+          path: |
+            windows/dist/*.exe
+            windows/dist/*.yml
+          if-no-files-found: error
+      - name: Attach Windows assets to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          shopt -s nullglob
+          files=(windows/dist/*.exe)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "No Windows exe artifacts"
+            exit 1
+          fi
+          if gh release view "v${VERSION}" >/dev/null 2>&1; then
+            gh release upload "v${VERSION}" "${files[@]}" --clobber
+          else
+            gh release create "v${VERSION}" "${files[@]}" \
+              --title "ScreenshotSticky v${VERSION}" \
+              --notes "Windows x64 installers for ScreenshotSticky v${VERSION}."
           fi
