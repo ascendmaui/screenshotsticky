@@ -206,6 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: "Region Record  (S then drag)", action: #selector(menuRegionRec), keyEquivalent: "")
         menu.addItem(NSMenuItem.separator())
         menu.addItem(withTitle: "Show Control Strip", action: #selector(menuShowStrip), keyEquivalent: "")
+        menu.addItem(withTitle: "Toggle Minimize Strip", action: #selector(menuToggleMinimize), keyEquivalent: "m")
         menu.addItem(withTitle: "Setup & Permissions…", action: #selector(menuOnboarding), keyEquivalent: "")
         menu.addItem(withTitle: "Settings…", action: #selector(menuSettings), keyEquivalent: ",")
 
@@ -263,7 +264,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func menuClearTiles() { Task { @MainActor in TileStore.shared.removeAll() } }
     @objc private func menuSettings() { Task { @MainActor in TilePanelController.shared.showSettings() } }
     @objc private func menuOnboarding() { Task { @MainActor in showOnboarding() } }
-    @objc private func menuShowStrip() { Task { @MainActor in TilePanelController.shared.relayout(); NSApp.activate(ignoringOtherApps: true) } }
+    @objc private func menuShowStrip() {
+        Task { @MainActor in
+            StickyChromeState.shared.expand()
+            TilePanelController.shared.relayout(animated: true)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+    @objc private func menuToggleMinimize() {
+        Task { @MainActor in StickyChromeState.shared.toggle() }
+    }
     @objc private func menuRevealFolder() {
         Task { @MainActor in
             AppSettings.shared.ensureDirectories()
