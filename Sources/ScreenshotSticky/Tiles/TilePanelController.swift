@@ -85,21 +85,27 @@ final class TilePanelController: NSObject {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.relayout() }
+            MainActor.assumeIsolated {
+                self?.relayout()
+            }
         }
         NotificationCenter.default.addObserver(
             forName: .recordingStateChanged,
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.relayout() }
+            MainActor.assumeIsolated {
+                self?.relayout()
+            }
         }
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.relayout() }
+            MainActor.assumeIsolated {
+                self?.relayout()
+            }
         }
 
         // Resize when minimized / expanded
@@ -108,7 +114,9 @@ final class TilePanelController: NSObject {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.relayout(animated: true) }
+            MainActor.assumeIsolated {
+                self?.relayout(animated: true)
+            }
         }
 
         relayout()
