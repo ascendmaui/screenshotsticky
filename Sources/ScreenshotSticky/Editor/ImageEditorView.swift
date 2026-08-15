@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 import CoreImage
+import ScreenshotStickyCore
 
 // MARK: - Tools
 
@@ -579,37 +580,23 @@ struct ImageEditorView: View {
         let dir = AppSettings.shared.screenshotDirectory
         let name = ScreenshotCapture.timestampedName(prefix: "Screenshot_edited", ext: "png")
         let url = dir.appendingPathComponent(name)
-        if let tiff = rendered.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiff),
-           let png = rep.representation(using: .png, properties: [:]) {
-            try? png.write(to: url)
+        do {
+            try ImageRenderExport.writePNG(rendered, to: url)
             onSave(url)
+        } catch {
+            status = "Save failed: \(error.localizedDescription)"
         }
     }
 
     private func applyCrop() {
         guard let image = baseImage, let crop = cropRect, canvasSize.width > 0, canvasSize.height > 0 else { return }
         pushUndo()
-        let imgSize = image.size
-        let scaleX = imgSize.width / canvasSize.width
-        let scaleY = imgSize.height / canvasSize.height
-        let imgCrop = CGRect(
-            x: crop.minX * scaleX,
-            y: (canvasSize.height - crop.maxY) * scaleY,
-            width: crop.width * scaleX,
-            height: crop.height * scaleY
-        )
-        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
-        let px = CGFloat(cg.width) / imgSize.width
-        let py = CGFloat(cg.height) / imgSize.height
-        let pixelRect = CGRect(
-            x: imgCrop.origin.x * px,
-            y: imgCrop.origin.y * py,
-            width: imgCrop.width * px,
-            height: imgCrop.height * py
-        ).integral
-        guard let cropped = cg.cropping(to: pixelRect) else { return }
-        baseImage = NSImage(cgImage: cropped, size: NSSize(width: cropped.width, height: cropped.height))
+        guard let cropped = ImageRenderExport.crop(
+            image: image,
+            canvasCrop: crop,
+            canvasSize: canvasSize
+        ) else { return }
+        baseImage = cropped
         annotations.removeAll()
         cropRect = nil
         canvasSize = .zero
@@ -618,119 +605,41 @@ struct ImageEditorView: View {
 
     private func renderFinalImage() -> NSImage? {
         guard let baseImage else { return nil }
-        let size = baseImage.size
-        let image = NSImage(size: size)
-        image.lockFocus()
-        baseImage.draw(in: NSRect(origin: .zero, size: size))
-
-        let scaleX = canvasSize.width > 0 ? size.width / canvasSize.width : 1
-        let scaleY = canvasSize.height > 0 ? size.height / canvasSize.height : 1
-        let avg = (scaleX + scaleY) / 2
-
-        for ann in annotations {
-            let nsColor = NSColor(ann.color)
-            nsColor.setStroke()
-            nsColor.setFill()
-            drawAnnotation(ann, scaleX: scaleX, scaleY: scaleY, avg: avg, canvasH: canvasSize.height)
-        }
-        image.unlockFocus()
-        return image
+        let strokes = annotations.compactMap { $0.asStrokeAnnotation() }
+        return ImageRenderExport.render(
+            baseImage: baseImage,
+            annotations: strokes,
+            canvasSize: canvasSize.width > 0 ? canvasSize : baseImage.size
+        )
     }
+}
 
-    private func drawAnnotation(_ ann: DrawableAnnotation, scaleX: CGFloat, scaleY: CGFloat, avg: CGFloat, canvasH: CGFloat) {
-        let map = { (p: CGPoint) -> CGPoint in
-            CGPoint(x: p.x * scaleX, y: (canvasH - p.y) * scaleY)
+extension DrawableAnnotation {
+    func asStrokeAnnotation() -> ImageRenderExport.StrokeAnnotation? {
+        let kind: ImageRenderExport.StrokeAnnotation.Kind?
+        switch tool {
+        case .pen, .blurBrush, .pixelate: kind = .pen
+        case .highlight: kind = .highlight
+        case .line: kind = .line
+        case .arrow: kind = .arrow
+        case .rect: kind = .rect
+        case .ellipse: kind = .ellipse
+        case .text: kind = .text
+        case .number: kind = .number
+        case .crop, .select: kind = nil
         }
-        switch ann.tool {
-        case .pen, .highlight, .blurBrush, .pixelate:
-            let path = NSBezierPath()
-            let pts = ann.points.map(map)
-            guard let first = pts.first else { return }
-            path.move(to: first)
-            for p in pts.dropFirst() { path.line(to: p) }
-            path.lineCapStyle = .round
-            path.lineJoinStyle = .round
-            if ann.tool == .highlight {
-                NSColor(ann.color).withAlphaComponent(0.35).setStroke()
-                path.lineWidth = ann.lineWidth * 3 * avg
-            } else {
-                path.lineWidth = ann.lineWidth * avg
-            }
-            path.stroke()
-        case .line, .arrow:
-            guard let a = ann.points.first, let b = ann.points.last else { return }
-            let start = map(a), end = map(b)
-            let path = NSBezierPath()
-            path.move(to: start)
-            path.line(to: end)
-            path.lineWidth = ann.lineWidth * avg
-            path.lineCapStyle = .round
-            path.stroke()
-            if ann.tool == .arrow {
-                let angle = atan2(end.y - start.y, end.x - start.x)
-                let head: CGFloat = 12 + ann.lineWidth
-                let p1 = CGPoint(x: end.x - head * cos(angle - .pi / 6), y: end.y - head * sin(angle - .pi / 6))
-                let p2 = CGPoint(x: end.x - head * cos(angle + .pi / 6), y: end.y - head * sin(angle + .pi / 6))
-                let headPath = NSBezierPath()
-                headPath.move(to: end)
-                headPath.line(to: p1)
-                headPath.line(to: p2)
-                headPath.close()
-                headPath.fill()
-            }
-        case .rect, .ellipse:
-            guard let a = ann.points.first, let b = ann.points.last else { return }
-            let r = CGRect(
-                x: min(a.x, b.x) * scaleX,
-                y: (canvasH - max(a.y, b.y)) * scaleY,
-                width: abs(b.x - a.x) * scaleX,
-                height: abs(b.y - a.y) * scaleY
-            )
-            let path = ann.tool == .rect ? NSBezierPath(rect: r) : NSBezierPath(ovalIn: r)
-            path.lineWidth = ann.lineWidth * avg
-            path.stroke()
-        case .text:
-            guard let p = ann.points.first else { return }
-            let attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: ann.fontSize * avg, weight: .semibold),
-                .foregroundColor: NSColor(ann.color)
-            ]
-            let str = ann.text as NSString
-            let textSize = str.size(withAttributes: attrs)
-            let pt = CGPoint(x: p.x * scaleX, y: (canvasH - p.y) * scaleY - ann.fontSize * avg)
-            if ann.showBox {
-                let pad: CGFloat = 8 * avg
-                let bubble = CGRect(
-                    x: pt.x - pad,
-                    y: pt.y - pad / 2,
-                    width: textSize.width + pad * 2,
-                    height: textSize.height + pad
-                )
-                NSColor(ann.boxFill).setFill()
-                NSBezierPath(roundedRect: bubble, xRadius: 6 * avg, yRadius: 6 * avg).fill()
-                NSColor.black.setStroke()
-                let border = NSBezierPath(roundedRect: bubble, xRadius: 6 * avg, yRadius: 6 * avg)
-                border.lineWidth = 1.25 * avg
-                border.stroke()
-            }
-            str.draw(at: pt, withAttributes: attrs)
-        case .number:
-            guard let p = ann.points.first else { return }
-            let r: CGFloat = 14 * avg
-            let center = CGPoint(x: p.x * scaleX, y: (canvasH - p.y) * scaleY)
-            let circle = NSBezierPath(ovalIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
-            NSColor(ann.color).setFill()
-            circle.fill()
-            let attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.boldSystemFont(ofSize: 14 * avg),
-                .foregroundColor: NSColor.white
-            ]
-            let s = "\(ann.number)" as NSString
-            let sz = s.size(withAttributes: attrs)
-            s.draw(at: CGPoint(x: center.x - sz.width / 2, y: center.y - sz.height / 2), withAttributes: attrs)
-        case .crop, .select:
-            break
-        }
+        guard let kind else { return nil }
+        return ImageRenderExport.StrokeAnnotation(
+            kind: kind,
+            points: points,
+            color: NSColor(color),
+            lineWidth: lineWidth,
+            text: text,
+            fontSize: fontSize,
+            number: number,
+            showBox: showBox,
+            boxFill: NSColor(boxFill)
+        )
     }
 }
 

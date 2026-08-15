@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' file: data:;" />
+  <title>ScreenshotSticky</title>
+  <link rel="stylesheet" href="sticky.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="pill" class="hidden glass-pill" title="Expand sticky strip">
+      <span class="icon">◎</span>
+      <strong>Sticky</strong>
+      <span id="pill-count" class="badge hidden">0</span>
+      <span class="chev">▲</span>
+    </div>
+    <div id="strip" class="glass-panel">
+      <header>
+        <strong>Sticky</strong>
+        <div class="hdr-actions">
+          <button id="btn-clear" class="icon-btn" title="Clear tiles">🗑</button>
+          <button id="btn-min" class="icon-btn" title="Minimize to pill">−</button>
+        </div>
+      </header>
+      <button id="btn-shot" class="btn primary">Screenshot</button>
+      <button id="btn-rec" class="btn">Record</button>
+      <div class="row">
+        <button id="btn-region" class="btn mini">Region shot</button>
+        <button id="btn-rec-region" class="btn mini">Region rec</button>
+      </div>
+      <p id="status" class="hint">Capture → tile → double-click studio</p>
+      <div id="tiles"></div>
+    </div>
+  </div>
+  <div id="region-overlay" class="hidden">
+    <div id="region-box"></div>
+    <p class="region-hint">Drag a region · Esc cancel</p>
+  </div>
+  <script src="sticky.js"></script>
+</body>
+</html>

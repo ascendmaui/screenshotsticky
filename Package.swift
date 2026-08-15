@@ -7,11 +7,21 @@ let package = Package(
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "ScreenshotSticky", targets: ["ScreenshotSticky"])
+        .executable(name: "ScreenshotSticky", targets: ["ScreenshotSticky"]),
+        .library(name: "ScreenshotStickyCore", targets: ["ScreenshotStickyCore"])
     ],
     targets: [
+        .target(
+            name: "ScreenshotStickyCore",
+            path: "Sources/ScreenshotStickyCore",
+            linkerSettings: [
+                .linkedFramework("AppKit"),
+                .linkedFramework("CoreGraphics")
+            ]
+        ),
         .executableTarget(
             name: "ScreenshotSticky",
+            dependencies: ["ScreenshotStickyCore"],
             path: "Sources/ScreenshotSticky",
             linkerSettings: [
                 .linkedFramework("AppKit"),
@@ -23,6 +33,14 @@ let package = Package(
                 .linkedFramework("Quartz"),
                 .linkedFramework("UniformTypeIdentifiers"),
                 .linkedFramework("Carbon")
+            ]
+        ),
+        .testTarget(
+            name: "ScreenshotStickyTests",
+            dependencies: ["ScreenshotStickyCore"],
+            path: "Tests/ScreenshotStickyTests",
+            resources: [
+                .copy("Fixtures")
             ]
         )
     ]

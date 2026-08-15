@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import ScreenshotStickyCore
 
 /// Always-on-top floating strip on the left edge (controls + tiles).
 @MainActor
@@ -120,22 +121,15 @@ final class TilePanelController: NSObject {
             ?? .init(x: 0, y: 0, width: 1280, height: 800)
 
         let settings = AppSettings.shared
+        let size = StickyChromeState.shared.logic.panelSize(
+            tileWidth: settings.tileWidth,
+            itemCount: TileStore.shared.items.count,
+            maxVisibleTiles: settings.maxVisibleTiles,
+            screenHeight: screen.height
+        )
+        let width = size.width
+        let height = size.height
         let minimized = StickyChromeState.shared.isMinimized
-
-        let width: CGFloat
-        let height: CGFloat
-        if minimized {
-            // Compact floating pill — stays on-screen, click to expand
-            width = 168
-            height = 48
-        } else {
-            let count = TileStore.shared.items.count
-            width = settings.tileWidth + 44
-            let controlsH: CGFloat = 210
-            let cardH = settings.tileWidth * 0.65 + 28 + 10
-            let tilesH = count == 0 ? 60 : CGFloat(min(count, settings.maxVisibleTiles)) * cardH + 16
-            height = min(controlsH + tilesH, screen.height - 40)
-        }
 
         // Keep roughly the same top-left when toggling so the pill doesn’t jump
         let current = panel.frame

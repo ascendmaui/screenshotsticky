@@ -3,6 +3,7 @@ import AVFoundation
 import AppKit
 import UniformTypeIdentifiers
 import AVKit
+import ScreenshotStickyCore
 
 // MARK: - Models
 
@@ -14,15 +15,22 @@ struct TimelineClip: Identifiable, Equatable {
     var outPoint: Double
     var duration: Double
 
-    var usableDuration: Double { max(0.05, outPoint - inPoint) }
+    var usableDuration: Double {
+        VideoTimelineMath.usableDuration(inPoint: inPoint, outPoint: outPoint)
+    }
 
     init(id: UUID = UUID(), url: URL, name: String? = nil, inPoint: Double = 0, outPoint: Double? = nil, duration: Double) {
         self.id = id
         self.url = url
         self.name = name ?? url.lastPathComponent
-        self.inPoint = inPoint
-        self.outPoint = outPoint ?? duration
-        self.duration = duration
+        let clamped = VideoTimelineMath.clampInOut(
+            inPoint: inPoint,
+            outPoint: outPoint ?? duration,
+            duration: duration
+        )
+        self.inPoint = clamped.inPoint
+        self.outPoint = clamped.outPoint
+        self.duration = max(duration, VideoTimelineMath.minClipDuration)
     }
 }
 
@@ -606,17 +614,40 @@ struct VideoEditorView: View {
     }
 
     private func splitAtPlayhead() {
-        // Split currently playing source at currentTime relative to composition is complex;
-        // split selected clip around its local timeline using currentTime as global approx when single clip.
         guard let clip = selectedClip, let idx = clips.firstIndex(where: { $0.id == clip.id }) else { return }
-        // Map composition time to local if only using first clip continuously — simplified: use player time as local when single clip
-        let local = currentTime
-        guard local > clip.inPoint + 0.1, local < clip.outPoint - 0.1 else {
+        // Map composition playhead → local source time when possible
+        let usable = clips.map(\.usableDuration)
+        let inns = clips.map(\.inPoint)
+        let local: Double
+        if let mapped = VideoTimelineMath.mapCompositionTime(currentTime, usableDurations: usable, inPoints: inns),
+           mapped.clipIndex == idx {
+            local = mapped.localTime
+        } else {
+            local = currentTime
+        }
+        guard let parts = VideoTimelineMath.split(
+            inPoint: clip.inPoint,
+            outPoint: clip.outPoint,
+            duration: clip.duration,
+            at: local
+        ) else {
             statusMessage = "Move playhead inside the clip to split"
             return
         }
-        let leftClip = TimelineClip(url: clip.url, name: clip.name + " (A)", inPoint: clip.inPoint, outPoint: local, duration: clip.duration)
-        let rightClip = TimelineClip(url: clip.url, name: clip.name + " (B)", inPoint: local, outPoint: clip.outPoint, duration: clip.duration)
+        let leftClip = TimelineClip(
+            url: clip.url,
+            name: clip.name + " (A)",
+            inPoint: parts.left.inPoint,
+            outPoint: parts.left.outPoint,
+            duration: clip.duration
+        )
+        let rightClip = TimelineClip(
+            url: clip.url,
+            name: clip.name + " (B)",
+            inPoint: parts.right.inPoint,
+            outPoint: parts.right.outPoint,
+            duration: clip.duration
+        )
         clips.remove(at: idx)
         clips.insert(contentsOf: [leftClip, rightClip], at: idx)
         selectedClipID = rightClip.id

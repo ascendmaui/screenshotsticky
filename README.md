@@ -121,3 +121,28 @@ ScreenshotSticky/
 ## License
 
 MIT — use freely on your machines.
+
+
+## Windows
+
+See [`windows/README.md`](windows/README.md). Build installers with:
+
+```bash
+./scripts/package-windows.sh
+# or on Windows / CI:
+cd windows && npm install && npm run dist:ci
+```
+
+## Tests
+
+```bash
+./scripts/run-tests.sh          # macOS Core (requires Xcode)
+cd windows && npm test          # Windows pure core
+```
+
+## Packaging
+
+```bash
+./scripts/package-macos.sh      # dist/ScreenshotSticky-macOS-arm64.zip
+./scripts/package-windows.sh    # Windows NSIS/portable when tooling allows
+```

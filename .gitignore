@@ -13,3 +13,7 @@ releases/*.zip
 releases/*.dmg
 website/.vercel
 .vercel
+# Windows Electron
+windows/node_modules/
+windows/dist/
+windows/*.log

@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import ScreenshotStickyCore
 
 enum RegionCaptureMode {
     case screenshot
@@ -81,9 +82,8 @@ final class RegionSelectionController: NSObject {
 
     private func finish(globalRect: CGRect) {
         guard isActive else { return }
-        // Normalize & enforce minimum size
-        let r = globalRect.standardized
-        if r.width < 8 || r.height < 8 {
+        // Normalize & enforce minimum size (shared pure helper)
+        guard let r = RegionGeometry.normalizeSelection(globalRect) else {
             teardown()
             NSSound.beep()
             return
