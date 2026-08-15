@@ -172,8 +172,9 @@ final class ScreenRecorder: NSObject, ObservableObject {
         recordingStartedAt = Date()
         lastStatus = "Recording…"
         durationTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, let start = self.recordingStartedAt else { return }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                guard let start = self.recordingStartedAt else { return }
                 self.recordingDuration = Date().timeIntervalSince(start)
             }
         }
@@ -355,9 +356,8 @@ final class ScreenRecorder: NSObject, ObservableObject {
             if input.append(sampleBuffer) {
                 st.audioCount += 1
             }
-        case .microphone:
-            break
-        @unknown default:
+        default:
+            // .microphone (newer SDKs) and future SCStreamOutputType values
             break
         }
     }

@@ -571,6 +571,7 @@ struct ImageEditorView: View {
 
     // MARK: Save / crop bake
 
+    @MainActor
     private func save() {
         // Apply crop first if set
         if cropRect != nil {
@@ -588,6 +589,7 @@ struct ImageEditorView: View {
         }
     }
 
+    @MainActor
     private func applyCrop() {
         guard let image = baseImage, let crop = cropRect, canvasSize.width > 0, canvasSize.height > 0 else { return }
         pushUndo()
@@ -603,6 +605,7 @@ struct ImageEditorView: View {
         status = "Crop applied"
     }
 
+    @MainActor
     private func renderFinalImage() -> NSImage? {
         guard let baseImage else { return nil }
         let strokes = annotations.compactMap { $0.asStrokeAnnotation() }
