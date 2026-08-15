@@ -70,6 +70,7 @@ struct TextOverlay: Identifiable, Equatable {
 
 // MARK: - Editor
 
+@MainActor
 struct VideoEditorView: View {
     let item: CaptureItem
     var onSave: (URL) -> Void
@@ -585,7 +586,10 @@ struct VideoEditorView: View {
                 player = p
                 let interval = CMTime(seconds: 0.05, preferredTimescale: 600)
                 timeObserver = p.addPeriodicTimeObserver(forInterval: interval, queue: .main) { time in
-                    currentTime = CMTimeGetSeconds(time)
+                    let seconds = CMTimeGetSeconds(time)
+                    Task { @MainActor in
+                        currentTime = seconds
+                    }
                 }
                 p.play()
             }

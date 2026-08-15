@@ -57,10 +57,13 @@ jobs:
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
-      - name: macOS unit tests
+      - name: macOS Core unit tests
         run: |
           set -euo pipefail
           chmod +x scripts/run-tests.sh
+          # Xcode on runner (not Command Line Tools alone)
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
+          export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
           ./scripts/run-tests.sh
       - name: Windows core unit tests
         run: |
