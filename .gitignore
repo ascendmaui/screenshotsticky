@@ -17,3 +17,9 @@ website/.vercel
 windows/node_modules/
 windows/dist/
 windows/*.log
+# Local notarization secrets / keys (never commit)
+ScreenshotSticky-notarize-setup/
+**/app-specific-password.txt
+**/*.p12
+**/AuthKey_*.p8
+**/DeveloperID.key
