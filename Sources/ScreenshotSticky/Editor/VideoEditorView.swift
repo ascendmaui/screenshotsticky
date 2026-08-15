@@ -578,24 +578,28 @@ struct VideoEditorView: View {
 
     private func setup() {
         Task {
-            let asset = AVURLAsset(url: item.fileURL)
-            let d = (try? await asset.load(.duration)).map { CMTimeGetSeconds($0) } ?? 0
-            let dur = d.isFinite ? d : 0
+            var url = item.fileURL
+            if !MediaRepair.isPlayable(url), let fixed = MediaRepair.repairIfNeeded(url) {
+                url = fixed
+            }
+            let asset = AVURLAsset(url: url)
+            var d = (try? await asset.load(.duration)).map { CMTimeGetSeconds($0) } ?? 0
+            if !(d.isFinite && d > 0), let tracks = try? await asset.loadTracks(withMediaType: .video),
+               let track = tracks.first,
+               let td = try? await track.load(.timeRange) {
+                d = CMTimeGetSeconds(td.duration)
+            }
+            let dur = (d.isFinite && d > 0) ? d : 0
             await MainActor.run {
                 duration = dur
-                let clip = TimelineClip(url: item.fileURL, duration: dur)
+                let clip = TimelineClip(url: url, duration: max(dur, VideoTimelineMath.minClipDuration))
                 clips = [clip]
                 selectedClipID = clip.id
-                let p = AVPlayer(url: item.fileURL)
-                player = p
-                let interval = CMTime(seconds: 0.05, preferredTimescale: 600)
-                timeObserver = p.addPeriodicTimeObserver(forInterval: interval, queue: .main) { time in
-                    let seconds = CMTimeGetSeconds(time)
-                    Task { @MainActor in
-                        currentTime = seconds
-                    }
+                if dur <= 0.05 {
+                    statusMessage = "This file has no playable duration. Re-record — the recorder was just hardened for long clips."
                 }
-                p.play()
+                rebuildPreviewPlayer()
+                player?.play()
             }
         }
     }
@@ -604,14 +608,68 @@ struct VideoEditorView: View {
         if let timeObserver, let player {
             player.removeTimeObserver(timeObserver)
         }
+        timeObserver = nil
         player?.pause()
         if isRecordingVO { stopVoiceover() }
     }
 
     private func seek(to seconds: Double) {
-        let t = CMTime(seconds: seconds, preferredTimescale: 600)
+        let clamped = min(max(0, seconds), max(timelineDuration, 0.01))
+        let t = CMTime(seconds: clamped, preferredTimescale: 600)
         player?.seek(to: t, toleranceBefore: .zero, toleranceAfter: .zero)
-        currentTime = seconds
+        currentTime = clamped
+    }
+
+    /// Preview the edited timeline (trim / split / order), not just the raw file.
+    private func rebuildPreviewPlayer() {
+        guard let comp = try? makeComposition() else {
+            if player == nil, let url = clips.first?.url ?? Optional(item.fileURL) {
+                attachPlayer(AVPlayer(url: url))
+            }
+            return
+        }
+        attachPlayer(AVPlayer(playerItem: AVPlayerItem(asset: comp)))
+    }
+
+    private func attachPlayer(_ p: AVPlayer) {
+        if let timeObserver, let player {
+            player.removeTimeObserver(timeObserver)
+        }
+        timeObserver = nil
+        player?.pause()
+        player = p
+        let interval = CMTime(seconds: 0.05, preferredTimescale: 600)
+        timeObserver = p.addPeriodicTimeObserver(forInterval: interval, queue: .main) { time in
+            let seconds = CMTimeGetSeconds(time)
+            Task { @MainActor in
+                currentTime = seconds
+            }
+        }
+    }
+
+    private func makeComposition() throws -> AVMutableComposition {
+        let composition = AVMutableComposition()
+        let compVideo = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
+        let compAudio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+        var cursor = CMTime.zero
+        for clip in clips {
+            let asset = AVURLAsset(url: clip.url)
+            let start = CMTime(seconds: clip.inPoint, preferredTimescale: 600)
+            let end = CMTime(seconds: clip.outPoint, preferredTimescale: 600)
+            let range = CMTimeRange(start: start, end: end)
+            if range.duration.seconds <= 0 { continue }
+            if let vt = asset.tracks(withMediaType: .video).first, let compVideo {
+                try? compVideo.insertTimeRange(range, of: vt, at: cursor)
+            }
+            if let at = asset.tracks(withMediaType: .audio).first, let compAudio {
+                try? compAudio.insertTimeRange(range, of: at, at: cursor)
+            }
+            cursor = CMTimeAdd(cursor, range.duration)
+        }
+        if cursor <= .zero {
+            throw CaptureError.recordingFailed("Nothing to compose — clip has no playable media.")
+        }
+        return composition
     }
 
     // MARK: Clip ops
@@ -660,12 +718,14 @@ struct VideoEditorView: View {
         clips.insert(contentsOf: [leftClip, rightClip], at: idx)
         selectedClipID = rightClip.id
         statusMessage = "Split at \(format(local))"
+        rebuildPreviewPlayer()
     }
 
     private func deleteSelectedClip() {
         guard let id = selectedClipID else { return }
         clips.removeAll { $0.id == id }
         selectedClipID = clips.first?.id
+        rebuildPreviewPlayer()
     }
 
     private func moveClip(_ id: UUID, dir: Int) {
@@ -673,6 +733,7 @@ struct VideoEditorView: View {
         let newIdx = idx + dir
         guard clips.indices.contains(newIdx) else { return }
         clips.swapAt(idx, newIdx)
+        rebuildPreviewPlayer()
     }
 
     private func addClipsFromPicker() {
@@ -716,6 +777,7 @@ struct VideoEditorView: View {
                         clips.append(clip)
                         selectedClipID = clip.id
                         statusMessage = "Added still \(url.lastPathComponent) (\(String(format: "%.1f", stillDuration))s)"
+                        rebuildPreviewPlayer()
                     }
                 } catch {
                     await MainActor.run { statusMessage = "Still import failed: \(error.localizedDescription)" }
@@ -731,6 +793,7 @@ struct VideoEditorView: View {
                 clips.append(clip)
                 selectedClipID = clip.id
                 statusMessage = "Added \(url.lastPathComponent)"
+                rebuildPreviewPlayer()
             }
         }
     }
@@ -806,33 +869,8 @@ struct VideoEditorView: View {
         defer { isExporting = false }
 
         do {
-            let composition = AVMutableComposition()
-            guard
-                let compVideo = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
-                let compAudio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
-            else {
-                statusMessage = "Could not create composition"
-                return
-            }
+            let composition = try makeComposition()
 
-            var cursor = CMTime.zero
-            for clip in clips {
-                let asset = AVURLAsset(url: clip.url)
-                let start = CMTime(seconds: clip.inPoint, preferredTimescale: 600)
-                let end = CMTime(seconds: clip.outPoint, preferredTimescale: 600)
-                let range = CMTimeRange(start: start, end: end)
-                let vTracks = try await asset.loadTracks(withMediaType: .video)
-                let aTracks = try await asset.loadTracks(withMediaType: .audio)
-                if let vt = vTracks.first {
-                    try compVideo.insertTimeRange(range, of: vt, at: cursor)
-                }
-                if let at = aTracks.first {
-                    try compAudio.insertTimeRange(range, of: at, at: cursor)
-                }
-                cursor = cursor + range.duration
-            }
-
-            // Mix voiceover at composition start (or playhead 0) as additional audio track
             if includeVoiceover, let vo = voiceoverURL {
                 let voAsset = AVURLAsset(url: vo)
                 if let voTrack = try await voAsset.loadTracks(withMediaType: .audio).first,
@@ -851,20 +889,30 @@ struct VideoEditorView: View {
                 try FileManager.default.removeItem(at: outURL)
             }
 
-            // Video composition for captions / overlays
-            let videoComp = AVMutableVideoComposition(propertiesOf: composition)
-            let needsOverlay = includeCaptionsInExport && (!captions.isEmpty || !overlays.isEmpty)
+            let burnCaptions = includeCaptionsInExport && !captions.isEmpty
+            let needsOverlay = burnCaptions || !overlays.isEmpty
+            var videoComp: AVMutableVideoComposition?
             if needsOverlay {
-                applyOverlays(to: videoComp, composition: composition)
+                let vc = AVMutableVideoComposition(propertiesOf: composition)
+                if vc.renderSize.width < 2 || vc.renderSize.height < 2 {
+                    if let track = composition.tracks(withMediaType: .video).first {
+                        vc.renderSize = track.naturalSize
+                        vc.frameDuration = CMTime(value: 1, timescale: 30)
+                    }
+                }
+                applyOverlays(to: vc, composition: composition)
+                videoComp = vc
             }
 
-            guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality) else {
+            let preset = AVAssetExportPresetHighestQuality
+            guard let export = AVAssetExportSession(asset: composition, presetName: preset) else {
                 statusMessage = "Export session failed"
                 return
             }
             export.outputURL = outURL
             export.outputFileType = .mp4
-            if needsOverlay {
+            export.shouldOptimizeForNetworkUse = true
+            if let videoComp {
                 export.videoComposition = videoComp
             }
 
@@ -872,11 +920,11 @@ struct VideoEditorView: View {
                 export.exportAsynchronously { cont.resume() }
             }
             if export.status != .completed {
-                throw export.error ?? CaptureError.recordingFailed("Export failed")
+                throw export.error ?? CaptureError.recordingFailed("Export failed (\(export.status.rawValue))")
             }
 
             await MainActor.run {
-                statusMessage = "Exported"
+                statusMessage = "Exported \(outURL.lastPathComponent)"
                 onSave(outURL)
             }
         } catch {

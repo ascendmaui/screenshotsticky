@@ -4,7 +4,8 @@ import CoreMedia
 import ScreenCaptureKit
 import VideoToolbox
 
-/// Full-screen recorder with system audio via ScreenCaptureKit.
+/// Full-screen / region recorder with system audio via ScreenCaptureKit.
+/// Writes fragmented MP4 so a mid-stream encoder glitch still leaves a playable file.
 @MainActor
 final class ScreenRecorder: NSObject, ObservableObject {
     static let shared = ScreenRecorder()
@@ -17,7 +18,7 @@ final class ScreenRecorder: NSObject, ObservableObject {
     private var outputURL: URL?
     private var durationTimer: Timer?
     private var recordingStartedAt: Date?
-    private var useAudio = true
+    private var pendingRegion: CGRect?
 
     private let sampleQueue = DispatchQueue(label: "com.screenshotsticky.recorder.samples", qos: .userInitiated)
 
@@ -27,8 +28,11 @@ final class ScreenRecorder: NSObject, ObservableObject {
         var audioInput: AVAssetWriterInput?
         var adaptor: AVAssetWriterInputPixelBufferAdaptor?
         var sessionStarted = false
+        var basePTS = CMTime.invalid
         var frameCount: Int64 = 0
         var audioCount: Int64 = 0
+        var audioFailCount: Int = 0
+        var lastVideoPTS = CMTime.zero
 
         func clear() {
             writer = nil
@@ -36,6 +40,8 @@ final class ScreenRecorder: NSObject, ObservableObject {
             audioInput = nil
             adaptor = nil
             sessionStarted = false
+            basePTS = .invalid
+            audioFailCount = 0
         }
     }
 
@@ -52,6 +58,7 @@ final class ScreenRecorder: NSObject, ObservableObject {
     /// Start recording full display, or a global Cocoa-coordinate region.
     func start(region: CGRect?) async throws {
         guard !isRecording else { return }
+        pendingRegion = region
 
         let content: SCShareableContent
         do {
@@ -79,7 +86,10 @@ final class ScreenRecorder: NSObject, ObservableObject {
         }
         outputURL = url
 
-        let filter = SCContentFilter(display: display, excludingWindows: [])
+        let ownWindows = content.windows.filter {
+            $0.owningApplication?.bundleIdentifier == Bundle.main.bundleIdentifier
+        }
+        let filter = SCContentFilter(display: display, excludingWindows: ownWindows)
         let scale = CGFloat(max(filter.pointPixelScale, 1))
 
         var width = display.width
@@ -91,12 +101,21 @@ final class ScreenRecorder: NSObject, ObservableObject {
 
         let config = SCStreamConfiguration()
         if let region, let source = ScreenshotCapture.displayLocalRect(global: region, display: display, scale: scale) {
-            config.sourceRect = source
-            width = max(2, Int(source.width * scale))
-            height = max(2, Int(source.height * scale))
+            // sourceRect is in display points; output size is pixels.
+            let src = source.integral
+            config.sourceRect = src
+            width = max(2, Int((src.width * scale).rounded(.toNearestOrAwayFromZero)))
+            height = max(2, Int((src.height * scale).rounded(.toNearestOrAwayFromZero)))
         }
         width &= ~1
         height &= ~1
+        // Keep encoder in a well-supported range (long 5K streams are flaky).
+        let maxEdge = 2560
+        if max(width, height) > maxEdge {
+            let s = Double(maxEdge) / Double(max(width, height))
+            width = (Int(Double(width) * s) & ~1)
+            height = (Int(Double(height) * s) & ~1)
+        }
 
         config.width = width
         config.height = height
@@ -108,17 +127,16 @@ final class ScreenRecorder: NSObject, ObservableObject {
         config.channelCount = 2
         config.pixelFormat = kCVPixelFormatType_32BGRA
 
-        try prepareWriter(url: url, width: width, height: height)
+        try prepareWriter(url: url, width: width, height: height, includeAudio: true)
 
         let stream = SCStream(filter: filter, configuration: config, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: sampleQueue)
 
-        useAudio = true
+        var audioOK = true
         do {
             try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: sampleQueue)
         } catch {
-            // System audio optional — still record video
-            useAudio = false
+            audioOK = false
             AppDelegate.writeLog("audio output unavailable, video-only: \(error.localizedDescription)")
             sampleQueue.sync { self.state.audioInput = nil }
         }
@@ -127,10 +145,17 @@ final class ScreenRecorder: NSObject, ObservableObject {
             try await stream.startCapture()
         } catch {
             cleanupWriterSync()
-            // Retry once without audio if start fails
-            if useAudio {
+            if audioOK {
                 AppDelegate.writeLog("startCapture with audio failed, retrying video-only: \(error)")
-                try await startVideoOnly(display: display, url: url, width: width, height: height)
+                try await startConfigured(
+                    display: display,
+                    content: content,
+                    url: url,
+                    width: width,
+                    height: height,
+                    region: region,
+                    includeAudio: false
+                )
                 return
             }
             throw CaptureError.recordingFailed(error.localizedDescription)
@@ -139,31 +164,52 @@ final class ScreenRecorder: NSObject, ObservableObject {
         self.stream = stream
         beginRecordingUI()
         PermissionsManager.shared.markScreenCaptureWorked()
-        AppDelegate.writeLog("record start ok \(width)x\(height) audio=\(useAudio) → \(url.lastPathComponent)")
+        AppDelegate.writeLog("record start ok \(width)x\(height) audio=\(audioOK) region=\(region != nil) → \(url.lastPathComponent)")
     }
 
-    private func startVideoOnly(display: SCDisplay, url: URL, width: Int, height: Int) async throws {
+    private func startConfigured(
+        display: SCDisplay,
+        content: SCShareableContent,
+        url: URL,
+        width: Int,
+        height: Int,
+        region: CGRect?,
+        includeAudio: Bool
+    ) async throws {
         cleanupWriterSync()
-        try prepareWriter(url: url, width: width, height: height, includeAudio: false)
-        useAudio = false
+        try prepareWriter(url: url, width: width, height: height, includeAudio: includeAudio)
 
-        let filter = SCContentFilter(display: display, excludingWindows: [])
+        let ownWindows = content.windows.filter {
+            $0.owningApplication?.bundleIdentifier == Bundle.main.bundleIdentifier
+        }
+        let filter = SCContentFilter(display: display, excludingWindows: ownWindows)
+        let scale = CGFloat(max(filter.pointPixelScale, 1))
         let config = SCStreamConfiguration()
         config.width = width
         config.height = height
         config.minimumFrameInterval = CMTime(value: 1, timescale: 30)
         config.queueDepth = 8
         config.showsCursor = true
-        config.capturesAudio = false
+        config.capturesAudio = includeAudio
         config.pixelFormat = kCVPixelFormatType_32BGRA
+        if includeAudio {
+            config.sampleRate = 48_000
+            config.channelCount = 2
+        }
+        if let region, let source = ScreenshotCapture.displayLocalRect(global: region, display: display, scale: scale) {
+            config.sourceRect = source.integral
+        }
 
         let stream = SCStream(filter: filter, configuration: config, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: sampleQueue)
+        if includeAudio {
+            try? stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: sampleQueue)
+        }
         try await stream.startCapture()
         self.stream = stream
         beginRecordingUI()
         PermissionsManager.shared.markScreenCaptureWorked()
-        AppDelegate.writeLog("record start video-only ok \(width)x\(height)")
+        AppDelegate.writeLog("record start configured \(width)x\(height) audio=\(includeAudio)")
     }
 
     private func beginRecordingUI() {
@@ -188,8 +234,8 @@ final class ScreenRecorder: NSObject, ObservableObject {
         durationTimer = nil
         recordingStartedAt = nil
 
-        // Brief grace so late frames flush
-        try? await Task.sleep(nanoseconds: 150_000_000)
+        // Flush late frames
+        try? await Task.sleep(nanoseconds: 250_000_000)
 
         if let stream {
             do {
@@ -204,20 +250,26 @@ final class ScreenRecorder: NSObject, ObservableObject {
         isRecording = false
         recordingDuration = 0
 
-        let url = outputURL
+        let rawURL = outputURL
         outputURL = nil
+        pendingRegion = nil
         NotificationCenter.default.post(name: .recordingStateChanged, object: nil)
 
-        guard let url else { return nil }
+        guard let rawURL else { return nil }
+        var url = rawURL
+        if let repaired = MediaRepair.repairIfNeeded(url) {
+            url = repaired
+        }
 
         let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
         let size = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
-        AppDelegate.writeLog("record stop frames=\(frames) bytes=\(size) \(url.lastPathComponent)")
+        let playable = MediaRepair.isPlayable(url)
+        AppDelegate.writeLog("record stop frames=\(frames) bytes=\(size) playable=\(playable) \(url.lastPathComponent)")
 
-        if size < 1000 || frames == 0 {
+        if size < 1000 || frames == 0 || !playable {
             lastStatus = "No frames captured"
             throw CaptureError.recordingFailed(
-                "No video frames were written (frames=\(frames), bytes=\(size)). If Screen Recording is ON, toggle it off/on for ScreenshotSticky, Quit & Reopen, then try again."
+                "Recording did not produce a playable movie (frames=\(frames), bytes=\(size)). Try again; if it keeps failing, toggle Screen Recording off→on and Quit & Reopen."
             )
         }
 
@@ -228,22 +280,29 @@ final class ScreenRecorder: NSObject, ObservableObject {
 
     // MARK: - Writer
 
-    private func prepareWriter(url: URL, width: Int, height: Int, includeAudio: Bool = true) throws {
+    private func prepareWriter(url: URL, width: Int, height: Int, includeAudio: Bool) throws {
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+        // Fragmented MP4: moov is written incrementally so long clips stay playable
+        // even if the encoder later errors (the -16122 / missing-moov bug).
+        writer.movieFragmentInterval = CMTime(seconds: 2, preferredTimescale: 600)
+        writer.shouldOptimizeForNetworkUse = false
 
+        let bitrate = max(4_000_000, min(16_000_000, width * height * 4))
         let videoSettings: [String: Any] = [
             AVVideoCodecKey: AVVideoCodecType.h264,
             AVVideoWidthKey: width,
             AVVideoHeightKey: height,
             AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: max(2_000_000, width * height),
+                AVVideoAverageBitRateKey: bitrate,
                 AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
                 AVVideoExpectedSourceFrameRateKey: 30,
-                AVVideoMaxKeyFrameIntervalKey: 30
+                AVVideoMaxKeyFrameIntervalKey: 30,
+                AVVideoAllowFrameReorderingKey: false
             ] as [String: Any]
         ]
         let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
         videoInput.expectsMediaDataInRealTime = true
+        videoInput.mediaTimeScale = 600
 
         let sourceAttrs: [String: Any] = [
             kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
@@ -283,8 +342,11 @@ final class ScreenRecorder: NSObject, ObservableObject {
             self.state.audioInput = audioInput
             self.state.adaptor = adaptor
             self.state.sessionStarted = false
+            self.state.basePTS = .invalid
             self.state.frameCount = 0
             self.state.audioCount = 0
+            self.state.audioFailCount = 0
+            self.state.lastVideoPTS = .zero
         }
     }
 
@@ -298,7 +360,7 @@ final class ScreenRecorder: NSObject, ObservableObject {
                     cont.resume(returning: frames)
                     return
                 }
-                if writer.status == .writing {
+                if writer.status == .writing || writer.status == .unknown {
                     writer.finishWriting {
                         if writer.status == .failed {
                             AppDelegate.writeLog("writer failed: \(writer.error?.localizedDescription ?? "?")")
@@ -308,8 +370,16 @@ final class ScreenRecorder: NSObject, ObservableObject {
                     }
                 } else {
                     AppDelegate.writeLog("writer status on finish: \(writer.status.rawValue) err=\(String(describing: writer.error))")
-                    self.state.clear()
-                    cont.resume(returning: frames)
+                    // Still try finishWriting so any fragments get closed
+                    if writer.status == .failed {
+                        writer.finishWriting {
+                            self.state.clear()
+                            cont.resume(returning: frames)
+                        }
+                    } else {
+                        self.state.clear()
+                        cont.resume(returning: frames)
+                    }
                 }
             }
         }
@@ -326,40 +396,85 @@ final class ScreenRecorder: NSObject, ObservableObject {
         guard CMSampleBufferDataIsReady(sampleBuffer), CMSampleBufferIsValid(sampleBuffer) else { return }
         let st = state
         guard let writer = st.writer else { return }
-        if writer.status == .failed { return }
+        if writer.status == .failed || writer.status == .cancelled { return }
 
-        let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        let rawPTS = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        guard rawPTS.isValid, rawPTS.isNumeric else { return }
 
-        if !st.sessionStarted {
+        // Start session on first VIDEO frame only (audio-first start + mixed clocks → -16122).
+        if type == .screen, !st.sessionStarted {
             guard writer.startWriting() else {
                 AppDelegate.writeLog("startWriting failed: \(writer.error?.localizedDescription ?? "?")")
                 return
             }
-            writer.startSession(atSourceTime: pts)
+            writer.startSession(atSourceTime: .zero)
+            st.basePTS = rawPTS
             st.sessionStarted = true
         }
-        guard writer.status == .writing else { return }
+        guard st.sessionStarted, writer.status == .writing else { return }
+
+        let rel = CMTimeSubtract(rawPTS, st.basePTS)
+        guard rel.isValid, rel.isNumeric, rel >= .zero else { return }
 
         switch type {
         case .screen:
             guard let input = st.videoInput, input.isReadyForMoreMediaData else { return }
-            // Prefer pixel-buffer adaptor (reliable for BGRA frames from SCStream)
             if let pb = CMSampleBufferGetImageBuffer(sampleBuffer), let adaptor = st.adaptor {
-                if adaptor.append(pb, withPresentationTime: pts) {
+                if adaptor.append(pb, withPresentationTime: rel) {
                     st.frameCount += 1
+                    st.lastVideoPTS = rel
+                } else if writer.status == .failed {
+                    AppDelegate.writeLog("video append failed writer: \(writer.error?.localizedDescription ?? "?")")
                 }
-            } else if input.append(sampleBuffer) {
-                st.frameCount += 1
             }
         case .audio:
             guard let input = st.audioInput, input.isReadyForMoreMediaData else { return }
-            if input.append(sampleBuffer) {
+            guard let retimed = Self.retimedSample(sampleBuffer, presentation: rel) else { return }
+            if input.append(retimed) {
                 st.audioCount += 1
+                st.audioFailCount = 0
+            } else {
+                st.audioFailCount += 1
+                if st.audioFailCount == 1 {
+                    AppDelegate.writeLog("audio append fail (will retry, then drop audio): \(writer.error?.localizedDescription ?? "n/a")")
+                }
+                // Don't let bad audio kill the movie — disable audio after a few failures.
+                if st.audioFailCount >= 8 {
+                    st.audioInput = nil
+                    AppDelegate.writeLog("audio disabled after repeated append failures")
+                }
             }
         default:
-            // .microphone (newer SDKs) and future SCStreamOutputType values
             break
         }
+    }
+
+    nonisolated private static func retimedSample(_ sample: CMSampleBuffer, presentation: CMTime) -> CMSampleBuffer? {
+        var count: CMItemCount = 0
+        CMSampleBufferGetSampleTimingInfoArray(sample, entryCount: 0, arrayToFill: nil, entriesNeededOut: &count)
+        guard count > 0 else { return nil }
+        var infos = Array(repeating: CMSampleTimingInfo(), count: count)
+        CMSampleBufferGetSampleTimingInfoArray(sample, entryCount: count, arrayToFill: &infos, entriesNeededOut: &count)
+        let first = infos[0].presentationTimeStamp
+        for i in 0..<infos.count {
+            let delta = CMTimeSubtract(infos[i].presentationTimeStamp, first)
+            infos[i].presentationTimeStamp = CMTimeAdd(presentation, delta)
+            if infos[i].decodeTimeStamp.isValid && infos[i].decodeTimeStamp.isNumeric {
+                let dDelta = CMTimeSubtract(infos[i].decodeTimeStamp, first)
+                infos[i].decodeTimeStamp = CMTimeAdd(presentation, dDelta)
+            } else {
+                infos[i].decodeTimeStamp = .invalid
+            }
+        }
+        var out: CMSampleBuffer?
+        let status = CMSampleBufferCreateCopyWithNewTiming(
+            allocator: kCFAllocatorDefault,
+            sampleBuffer: sample,
+            sampleTimingEntryCount: count,
+            sampleTimingArray: &infos,
+            sampleBufferOut: &out
+        )
+        return status == noErr ? out : nil
     }
 }
 
@@ -392,4 +507,56 @@ extension Notification.Name {
     static let recordingStateChanged = Notification.Name("ScreenshotSticky.recordingStateChanged")
     static let captureItemAdded = Notification.Name("ScreenshotSticky.captureItemAdded")
     static let showSettings = Notification.Name("ScreenshotSticky.showSettings")
+}
+
+// MARK: - Repair unreadable / zero-duration captures
+
+enum MediaRepair {
+    static func isPlayable(_ url: URL) -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        // Fast header probe: mp4 ftyp / moov or fragmented moof
+        guard let fh = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? fh.close() }
+        let head = (try? fh.read(upToCount: 64)) ?? Data()
+        let ascii = String(data: head, encoding: .isoLatin1) ?? ""
+        if ascii.contains("ftyp") || ascii.contains("moov") || ascii.contains("moof") {
+            let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value ?? 0
+            return size > 8_000
+        }
+        return false
+    }
+
+    /// If the file has no duration (missing moov), try ffmpeg remux; otherwise return nil.
+    static func repairIfNeeded(_ url: URL) -> URL? {
+        if isPlayable(url) { return url }
+        AppDelegate.writeLog("repair: \(url.lastPathComponent) not playable, attempting remux")
+        if let remuxed = remuxWithFFmpeg(url), isPlayable(remuxed) {
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.moveItem(at: remuxed, to: url)
+            return url
+        }
+        return isPlayable(url) ? url : nil
+    }
+
+    private static func remuxWithFFmpeg(_ url: URL) -> URL? {
+        let ffmpeg = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg"]
+            .first { FileManager.default.isExecutableFile(atPath: $0) }
+        guard let bin = ffmpeg else { return nil }
+        let dest = url.deletingLastPathComponent()
+            .appendingPathComponent(url.deletingPathExtension().lastPathComponent + "_fixed.mp4")
+        try? FileManager.default.removeItem(at: dest)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: bin)
+        p.arguments = ["-y", "-err_detect", "ignore_err", "-i", url.path, "-c", "copy", "-movflags", "+faststart", dest.path]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        do {
+            try p.run()
+            p.waitUntilExit()
+        } catch {
+            return nil
+        }
+        guard p.terminationStatus == 0, FileManager.default.fileExists(atPath: dest.path) else { return nil }
+        return dest
+    }
 }
