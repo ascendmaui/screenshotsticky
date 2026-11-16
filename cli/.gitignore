@@ -1,0 +1,7 @@
+.build/
+.swiftpm/
+*.mp4
+*.mov
+*.m4a
+*.png
+!docs/**/*.png
