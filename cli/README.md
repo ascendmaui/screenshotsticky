@@ -20,4 +20,4 @@ sst usage --json                  # per-agent ledger
 
 Every command prints one JSON object (`--json` for a single line) and uses fixed exit codes:
 0 ok, 1 failure, 2 usage, 3 TCC permission, 4 no device, 6 auth, 7 timeout.
-Full design: docs/cli-design.md
+Full design: ../docs/cli-design.md (also copied to cli/docs/ in the repo commit)

@@ -21,12 +21,14 @@ USAGE: sst <command> [options] [--json] [--agent NAME]
   probe   file.mp4
   tutorial script.json [-o out.mp4] [--fallback-slides] [--plan]  full pipeline: narrate, record, title, stitch, export, SRT
   usage   [--agent NAME] [--since ISO] [--tail N]                   per-agent ledger summary
+  sync    [--dry-run] [--batch 500]        upload this agent's ledger lines to the agent-broker (needs SST_API_KEY)
   serve                                    run the per-Mac capture broker in the foreground (recommended for
                                            concurrent agents; capture/record/list/doctor/tutorial auto-route to it)
   daemon start|stop|status                 manage the broker in the background (SST_NO_DAEMON=1 bypasses it)
 
 AGENT IDENTITY (WS2 hook): --agent or SST_AGENT = claude-code|chatgpt|antigravity|grok-bot|supergrok|human
-  SST_API_KEY (fingerprinted, never stored), SST_REQUIRE_AUTH=1 to enforce, SST_HOME to relocate ledger.
+  SST_API_KEY (verified by the agent-broker, fingerprint only stored), SST_REQUIRE_AUTH=1 to enforce,
+  SST_BROKER_URL to override the broker, SST_OFFLINE=1 to skip verification, SST_HOME to relocate ledger.
 EXIT CODES: 0 ok, 1 failure, 2 usage, 3 permission (TCC), 4 no device, 6 auth, 7 timeout
 """
 
@@ -86,7 +88,9 @@ do {
     Out.json = args.has("json")
     if args.has("help") { print(helpText); exit(0) }
     ctx = try resolveAgent(args)
-    if command == "daemon" {
+    if command == "sync" {
+        result = try cmdSync(args, ctx: ctx!)
+    } else if command == "daemon" {
         result = try await cmdDaemon(args)
     } else if Daemon.forwarded.contains(command), let fwd = Daemon.forward(argv: argv, agent: ctx!.agent, runId: ctx!.runId) {
         result = fwd
@@ -106,7 +110,7 @@ if let c = ctx { result["agent"] = c.agent; result["run_id"] = c.runId }
 Out.emit(result)
 
 // Ledger: every invocation, success or not (WS2 store ingests this).
-if command != "usage" {
+if command != "usage" && command != "sync" {
     let err = (result["error"] as? JSON)
     var rec: JSON = [
         "ts": Date(), "v": sstVersion, "command": command + ((command == "record" && ["start", "stop", "status"].contains(rest.first ?? "")) ? " " + rest[0] : ""),

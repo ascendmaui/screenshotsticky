@@ -88,6 +88,10 @@ func resolveAgent(_ args: Args) throws -> AgentContext {
     if KnownAgent(rawValue: agent) == nil {
         Out.log("warning: unrecognized agent '\(agent)'; known: \(KnownAgent.allCases.map(\.rawValue).joined(separator: ", "))")
     }
+    // WS2: verify against the broker when a key is present (or auth is required); otherwise local stub.
+    if (env["SST_API_KEY"] ?? "").isEmpty == false || env["SST_REQUIRE_AUTH"] == "1", env["SST_OFFLINE"] != "1" {
+        return try BrokerAuth().authenticate(agent: agent, apiKey: env["SST_API_KEY"])
+    }
     return try LocalStubAuth().authenticate(agent: agent, apiKey: env["SST_API_KEY"])
 }
 
