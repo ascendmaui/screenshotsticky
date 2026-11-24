@@ -101,10 +101,14 @@ func cmdSync(_ args: Args, ctx: AgentContext) throws -> JSON {
     guard let lastNL = data.lastIndex(of: 0x0a) else { return ["ok": true, "uploaded": 0, "pending_bytes": data.count] }
     let complete = data[data.startIndex...lastNL]
     let lines = complete.split(separator: 0x0a)
-    let mine: [JSON] = lines.compactMap { (try? JSONSerialization.jsonObject(with: Data($0))) as? JSON }
-        .filter { ($0["agent"] as? String) == ctx.agent && ($0["command"] as? String) != "sync" }
+    guard let currentFp = ctx.keyFingerprint else {
+        throw SSTError(code: .auth, kind: "auth_unverified", message: "no key fingerprint for this run")
+    }
+    let parsed: [JSON] = lines.compactMap { (try? JSONSerialization.jsonObject(with: Data($0))) as? JSON }
+    let mine = syncEligible(parsed, keyFp: currentFp)
+    let skipped = parsed.count - mine.count
     let batch = try args.int("batch") ?? 500
-    if args.has("dry-run") { return ["ok": true, "dry_run": true, "would_upload": mine.count, "agent": ctx.agent, "from_offset": Int(from)] }
+    if args.has("dry-run") { return ["ok": true, "dry_run": true, "would_upload": mine.count, "skipped_not_this_key": skipped, "agent": ctx.agent, "from_offset": Int(from)] }
     var inserted = 0, dup = 0, rejected = 0
     var i = 0
     while i < mine.count {
@@ -116,6 +120,12 @@ func cmdSync(_ args: Args, ctx: AgentContext) throws -> JSON {
     }
     let newOffset = from + UInt64(complete.count)
     try String(newOffset).write(to: cursorFile, atomically: true, encoding: .utf8)
-    return ["ok": true, "agent": ctx.agent, "scanned_lines": lines.count, "uploaded": mine.count, "inserted": inserted,
+    return ["ok": true, "agent": ctx.agent, "scanned_lines": lines.count, "uploaded": mine.count, "skipped_not_this_key": skipped, "inserted": inserted,
             "duplicates": dup, "rejected": rejected, "cursor": Int(newOffset), "broker": BrokerClient.baseURL]
+}
+
+/// Only ledger records signed with the key doing the upload are eligible: unauthenticated runs,
+/// keyless runs, and runs made with another agent's (or a rotated) key are never uploaded under this key.
+func syncEligible(_ recs: [JSON], keyFp: String) -> [JSON] {
+    recs.filter { ($0["key_fp"] as? String) == keyFp && ($0["command"] as? String) != "sync" }
 }

@@ -116,9 +116,11 @@ if command != "usage" && command != "sync" {
         "ts": Date(), "v": sstVersion, "command": command + ((command == "record" && ["start", "stop", "status"].contains(rest.first ?? "")) ? " " + rest[0] : ""),
         "args": UsageLog.redact(rest), "exit_code": Int(exitCode.rawValue), "duration_ms": Int(Date().timeIntervalSince(started) * 1000),
         "media_seconds": result["media_seconds"] as? Double ?? 0, "host": Host.current().localizedName ?? ProcessInfo.processInfo.hostName, "pid": Int(getpid()),
-        "agent": ctx?.agent ?? (ProcessInfo.processInfo.environment["SST_AGENT"] ?? "unknown").lowercased(), "run_id": ctx?.runId ?? "", "auth_mode": ctx?.authMode ?? "none",
+        // No context means the key check (or arg parsing) failed: never attribute that run to the claimed agent.
+        "agent": ctx?.agent ?? "unauthenticated", "run_id": ctx?.runId ?? "", "auth_mode": ctx?.authMode ?? "failed",
         "key_fp": (ctx?.keyFingerprint.map { $0 as Any }) ?? NSNull(),
     ]
+    if ctx == nil { rec["claimed_agent"] = (CommandLine.arguments.firstIndex(of: "--agent").flatMap { i in i + 1 < CommandLine.arguments.count ? CommandLine.arguments[i + 1] : nil } ?? ProcessInfo.processInfo.environment["SST_AGENT"] ?? "unknown").lowercased() }
     if let o = result["output"] { rec["output"] = o }
     if let e = err { rec["error_kind"] = e["kind"]; rec["error"] = e["message"] }
     UsageLog.append(rec)
