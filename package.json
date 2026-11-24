@@ -1,0 +1,9 @@
+{
+  "name": "screenshotsticky-web",
+  "private": true,
+  "version": "1.4.2",
+  "dependencies": {
+    "@clerk/backend": "^2.14.0",
+    "stripe": "^22.4.0"
+  }
+}

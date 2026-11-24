@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Account — ScreenshotSticky</title>
+  <link rel="icon" href="/assets/icon.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/auth.css" />
+</head>
+<body>
+  <div class="bg" aria-hidden="true"><span class="orb orb-a"></span><span class="orb orb-b"></span></div>
+  <header class="nav glass-pill">
+    <a class="logo" href="/"><span class="logo-text">Screenshot<span>Sticky</span></span></a>
+    <nav class="nav-links">
+      <a href="/pricing">Pricing</a>
+      <a href="/affiliate">Affiliates</a>
+      <a href="/account">Account</a>
+    </nav>
+    <button class="btn btn-dark btn-sm" id="signout-btn" type="button">Sign out</button>
+  </header>
+  <main class="account-wrap">
+    <div class="glass-card panel">
+      <p class="center-label">Your workspace</p>
+      <h1 class="display" id="who">Loading…</h1>
+      <p class="panel-lede">Plan: <strong id="plan-name">—</strong></p>
+      <p class="fine" id="trial-line"></p>
+      <p class="status" id="status"></p>
+      <div class="meters">
+        <div>
+          <div class="meter-label"><span>Screenshots this month</span><span id="shot-count">—</span></div>
+          <div class="meter-track"><div class="meter-fill" id="shot-fill"></div></div>
+        </div>
+        <div>
+          <div class="meter-label"><span>Video recordings this month</span><span id="video-count">—</span></div>
+          <div class="meter-track"><div class="meter-fill" id="video-fill"></div></div>
+        </div>
+      </div>
+      <div class="dl-row">
+        <button class="btn btn-dark" data-checkout="pro" type="button">Pro $8</button>
+        <button class="btn btn-dark" data-checkout="unlimited" type="button">Unlimited $16</button>
+        <button class="btn btn-dark" data-checkout="lifetime" type="button">Lifetime $39</button>
+        <button class="btn btn-glass" id="portal-btn" type="button">Manage billing</button>
+      </div>
+      <h2 style="margin-top:1.6rem">Connect this Mac</h2>
+      <p class="fine">Create a key and we’ll open ScreenshotSticky. Allow the browser if it asks, or paste the key in Settings → Plan.</p>
+      <div class="dl-row">
+        <button class="btn btn-dark" id="connect-btn" type="button">Create Mac app key</button>
+        <button class="btn btn-glass" id="copy-key-btn" type="button">Copy key</button>
+        <a class="btn btn-glass" id="open-app" href="screenshotsticky://auth">Open ScreenshotSticky</a>
+      </div>
+      <div id="key-wrap" class="hidden">
+        <p class="key-box" id="app-key"></p>
+        <p class="fine">This key is shown once. Paste it in the Mac window titled “Connect ScreenshotSticky”.</p>
+      </div>
+    </div>
+  </main>
+  <script src="/ref.js"></script>
+  <script src="/auth.js"></script>
+  <script>ScreenshotStickyAuth.initAccount();</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-# Production checklist — ScreenshotSticky 1.2.0
+# Production checklist — ScreenshotSticky 1.3.0
 
 ## App (macOS)
 
@@ -6,8 +6,8 @@
 - [x] Hardened runtime
 - [x] Apple notary **Accepted** + staple validated
 - [x] Gatekeeper: `spctl -a` → **accepted** (Notarized Developer ID)
-- [x] Version **1.2.0** (CFBundleVersion 3)
-- [x] Artifact: `ScreenshotSticky-macOS-arm64.zip`
+- [x] Version **1.3.0** (CFBundleVersion 8) — free 30/mo + Stripe paywall
+- [x] Artifact: hosted at `/downloads/ScreenshotSticky-macOS-arm64.zip`
 
 ## App (Windows)
 
@@ -23,9 +23,10 @@
 
 ## Distribution
 
-- [x] GitHub Release `v1.2.0` updated with notarized Mac zip (+ Windows when attached)
-- [x] Website download CTAs → latest release
-- [x] README production install path (no ad-hoc primary path)
+- [x] GitHub repo is **private**; public downloads live on the website
+- [x] Pricing page + Stripe Checkout (Plus $8 / Pro $16 / Studio $29)
+- [x] Website download CTAs → `/downloads/` (not GitHub Releases)
+- [x] README production install path (no public GitHub)
 
 ## Secrets (local, not in git)
 

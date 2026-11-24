@@ -1,6 +1,8 @@
 import AppKit
 import SwiftUI
 import os.log
+import Carbon
+import ScreenshotStickyCore
 
 private let log = Logger(subsystem: "com.screenshotsticky.app", category: "app")
 
@@ -52,6 +54,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
 
             self.refreshStatusItem()
+
+            BillingStore.shared.rolloverIfNeeded()
+            if BillingStore.shared.isSignedIn {
+                Task { await BillingStore.shared.refreshEntitlement() }
+            } else {
+                ConnectWindowController.shared.show()
+            }
 
             // Only open setup once, and only when screen capture is missing
             if !PermissionsManager.shared.screenRecordingGranted && !AppSettings.shared.didShowOnboarding {
@@ -111,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appMenu.addItem(withTitle: "About ScreenshotSticky", action: #selector(showAbout), keyEquivalent: "")
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(withTitle: "Settings…", action: #selector(menuSettings), keyEquivalent: ",")
+        appMenu.addItem(withTitle: "Connect Account…", action: #selector(menuConnectAccount), keyEquivalent: "")
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(withTitle: "Hide ScreenshotSticky", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
@@ -155,6 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 || item.action == #selector(menuShowStrip)
                 || item.action == #selector(menuOnboarding)
                 || item.action == #selector(menuSettings)
+                || item.action == #selector(menuConnectAccount)
                 || item.action == #selector(showAbout) {
                 item.target = self
             }
@@ -208,6 +219,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: "Show Control Strip", action: #selector(menuShowStrip), keyEquivalent: "")
         menu.addItem(withTitle: "Toggle Minimize Strip", action: #selector(menuToggleMinimize), keyEquivalent: "m")
         menu.addItem(withTitle: "Setup & Permissions…", action: #selector(menuOnboarding), keyEquivalent: "")
+        menu.addItem(withTitle: "Connect Account…", action: #selector(menuConnectAccount), keyEquivalent: "")
         menu.addItem(withTitle: "Settings…", action: #selector(menuSettings), keyEquivalent: ",")
 
         menu.addItem(NSMenuItem.separator())
@@ -263,6 +275,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func menuRegionRec() { Task { @MainActor in beginRegionSelect(.record) } }
     @objc private func menuClearTiles() { Task { @MainActor in TileStore.shared.removeAll() } }
     @objc private func menuSettings() { Task { @MainActor in TilePanelController.shared.showSettings() } }
+    @objc private func menuConnectAccount() { Task { @MainActor in ConnectWindowController.shared.show() } }
     @objc private func menuOnboarding() { Task { @MainActor in showOnboarding() } }
     @objc private func menuShowStrip() {
         Task { @MainActor in
@@ -288,7 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let shot = AppSettings.shared.binding(for: .screenshot).displayString
             let toggle = AppSettings.shared.binding(for: .recordToggle).displayString
             let hold = AppSettings.shared.binding(for: .recordHold).displayString
-            alert.informativeText = "Fast screenshots & recordings as sticky tiles.\n\nShortcuts:\nA then drag — region screenshot\nS then drag — region record\n\(shot) — full screenshot\n\(toggle) — toggle full record\nHold \(hold) — hold to record\n\nVersion 1.2.0"
+            alert.informativeText = "Fast screenshots & recordings as sticky tiles.\n\nShortcuts:\nA then drag — region screenshot\nS then drag — region record\n\(shot) — full screenshot\n\(toggle) — toggle full record\nHold \(hold) — hold to record\n\nVersion 1.5.0"
             alert.alertStyle = .informational
             alert.runModal()
         }
@@ -336,8 +349,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSAppleEventManager.shared().setEventHandler(
+            self,
+            andSelector: #selector(handleGetURLEvent(_:withReplyEvent:)),
+            forEventClass: AEEventClass(kInternetEventClass),
+            andEventID: AEEventID(kAEGetURL)
+        )
+    }
+
+    @objc private func handleGetURLEvent(_ event: NSAppleEventDescriptor, withReplyEvent replyEvent: NSAppleEventDescriptor) {
+        guard let string = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
+              let url = URL(string: string) else { return }
+        Task { @MainActor in
+            BillingStore.shared.handleIncomingURL(url)
+        }
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        Task { @MainActor in
+            for url in urls {
+                BillingStore.shared.handleIncomingURL(url)
+            }
+        }
+    }
+
+    @MainActor
+    private func requireCaptureSlot(_ kind: CaptureKind) -> Bool {
+        BillingStore.shared.rolloverIfNeeded()
+        guard BillingStore.shared.canStartCapture(kind) else {
+            PaywallWindowController.shared.show(kind: kind)
+            return false
+        }
+        return true
+    }
+
     @MainActor
     private func beginRegionSelect(_ mode: RegionCaptureMode) {
+        let kind: CaptureKind = mode == .record ? .video : .screenshot
+        guard requireCaptureSlot(kind) else { return }
         guard !RegionSelectionController.shared.isSelecting else { return }
         // Hide sticky strip while selecting so it doesn't sit under the marquee
         RegionSelectionController.shared.begin(mode: mode)
@@ -360,6 +410,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         defer { isBusy = false }
         do {
             let url = try await ScreenshotCapture.shared.captureRegion(rect)
+            BillingStore.shared.recordCapture(.screenshot)
             TileStore.shared.addScreenshot(url: url)
             TilePanelController.shared.relayout()
             flashFeedback()
@@ -372,6 +423,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     private func startRegionRecording(_ rect: CGRect) async {
+        guard requireCaptureSlot(.video) else { return }
         guard !ScreenRecorder.shared.isRecording else { return }
         do {
             try await ScreenRecorder.shared.start(region: rect)
@@ -388,11 +440,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     private func takeScreenshot() async {
+        guard requireCaptureSlot(.screenshot) else { return }
         guard !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
         do {
             let url = try await ScreenshotCapture.shared.captureFullScreen()
+            BillingStore.shared.recordCapture(.screenshot)
             TileStore.shared.addScreenshot(url: url)
             TilePanelController.shared.relayout()
             flashFeedback()
@@ -406,6 +460,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     private func startRecordingIfNeeded() async {
+        guard requireCaptureSlot(.video) else { return }
         guard !ScreenRecorder.shared.isRecording else { return }
         do {
             try await ScreenRecorder.shared.start()
@@ -423,6 +478,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard ScreenRecorder.shared.isRecording else { return }
         do {
             if let url = try await ScreenRecorder.shared.stop() {
+                BillingStore.shared.recordCapture(.video)
                 TileStore.shared.addVideo(url: url)
                 TilePanelController.shared.relayout()
                 flashFeedback()

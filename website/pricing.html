@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pricing — ScreenshotSticky</title>
+  <meta name="description" content="Free to start with a 14-day unlimited trial. Pro $8, Unlimited $16, Lifetime $39. Founding Pro $5 for the first 200." />
+  <link rel="canonical" href="https://screenshotsticky.vercel.app/pricing" />
+  <link rel="icon" href="/assets/icon.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg" aria-hidden="true">
+    <span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span>
+  </div>
+  <header class="nav glass-pill">
+    <a class="logo" href="/">
+      <span class="logo-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="9" height="9" rx="2.5" fill="white" fill-opacity=".95"/><rect x="6" y="6" width="9" height="9" rx="2.5" fill="white" fill-opacity=".55"/></svg></span>
+      <span class="logo-text">Screenshot<span>Sticky</span></span>
+    </a>
+    <nav class="nav-links">
+      <a href="/#features">Features</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/affiliate">Affiliates</a>
+      <a href="/sign-in">Sign in</a>
+    </nav>
+    <a class="btn btn-dark btn-sm" href="/sign-up">Start free</a>
+  </header>
+  <main>
+    <section class="section">
+      <div class="pricing-hero">
+        <p class="center-label">Capture first. Pay later.</p>
+        <h1 class="display center">Free to start.<br />14 days unlimited.</h1>
+        <p class="panel-lede center">No card to try the product. After the trial you keep a real Free plan. Upgrade when you outgrow it.</p>
+        <p class="fine center" id="founding-banner"></p>
+      </div>
+      <p class="form-status" id="status" hidden></p>
+      <div class="pricing-grid four">
+        <article class="glass-card price-card" data-plan="free">
+          <p class="price-kicker">Start here</p>
+          <h2>Free</h2>
+          <p class="price-amount"><span>$0</span><small>/forever</small></p>
+          <p class="price-note">14-day unlimited trial, then this.</p>
+          <ul>
+            <li>75 screenshots / month</li>
+            <li>8 video recordings / month</li>
+            <li>Studios, tiles, captions included</li>
+            <li>No credit card</li>
+          </ul>
+          <a class="btn btn-glass btn-lg" href="/sign-up">Create free account</a>
+        </article>
+        <article class="glass-card price-card featured" data-plan="pro">
+          <p class="price-kicker">Most people</p>
+          <h2>Pro</h2>
+          <p class="price-amount"><span>$8</span><small>/month</small></p>
+          <p class="price-note">or $72 / year · $5 founding while slots last</p>
+          <ul>
+            <li>1,000 screenshots / month</li>
+            <li>100 video recordings / month</li>
+            <li>Everything in Free</li>
+          </ul>
+          <button class="btn btn-dark btn-lg checkout-btn" type="button" data-plan="pro">Get Pro</button>
+          <button class="btn btn-glass checkout-btn" type="button" data-plan="pro" data-interval="year">Pay yearly · $72</button>
+        </article>
+        <article class="glass-card price-card" data-plan="unlimited">
+          <p class="price-kicker">No counting</p>
+          <h2>Unlimited</h2>
+          <p class="price-amount"><span>$16</span><small>/month</small></p>
+          <p class="price-note">or $144 / year</p>
+          <ul>
+            <li>Unlimited screenshots</li>
+            <li>Unlimited recordings</li>
+            <li>Everything included</li>
+          </ul>
+          <button class="btn btn-dark btn-lg checkout-btn" type="button" data-plan="unlimited">Go unlimited</button>
+          <button class="btn btn-glass checkout-btn" type="button" data-plan="unlimited" data-interval="year">Pay yearly · $144</button>
+        </article>
+        <article class="glass-card price-card" data-plan="lifetime">
+          <p class="price-kicker">Own it</p>
+          <h2>Lifetime</h2>
+          <p class="price-amount"><span>$39</span><small>once</small></p>
+          <p class="price-note">Unlimited, forever. One charge.</p>
+          <ul>
+            <li>Unlimited captures</li>
+            <li>No renewals</li>
+            <li>Same product, paid once</li>
+          </ul>
+          <button class="btn btn-dark btn-lg checkout-btn" type="button" data-plan="lifetime">Buy lifetime</button>
+        </article>
+      </div>
+      <div class="glass-card panel" style="margin-top:2rem">
+        <p class="center-label">Coupons</p>
+        <h2 class="display" style="font-size:1.8rem">Use a code at checkout</h2>
+        <ul class="coupon-list">
+          <li><code>FRIEND50</code> or <code>SS50</code> — 50% off first payment</li>
+          <li><code>WELCOME20</code> — 20% off first payment</li>
+          <li>Founding Pro is automatic for the first 200 paid Pro members at $5/mo</li>
+        </ul>
+        <p class="fine">Share ScreenshotSticky and friends get 50% off. When they pay, you get 50% off your next invoice. <a href="/affiliate">Affiliate kit →</a></p>
+      </div>
+    </section>
+  </main>
+  <footer class="footer">
+    <div class="glass-pill foot">
+      <span>© 2026 ScreenshotSticky</span>
+      <nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/affiliate">Affiliates</a></nav>
+    </div>
+  </footer>
+  <script src="/ref.js"></script>
+  <script src="/auth.js"></script>
+  <script src="/pricing.js"></script>
+</body>
+</html>

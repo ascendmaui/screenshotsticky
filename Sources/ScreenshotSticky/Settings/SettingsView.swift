@@ -1,13 +1,22 @@
 import SwiftUI
 import AppKit
 import Carbon.HIToolbox
+import ScreenshotStickyCore
 
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
+    @ObservedObject private var billing = BillingStore.shared
     @State private var recordingAction: HotkeyAction?
     @State private var monitor: Any?
 
-    @State private var tab = 0
+    @State private var tab: Int
+    @State private var keyDraft = ""
+
+    init(settings: AppSettings, initialTab: Int? = nil) {
+        self.settings = settings
+        let start = initialTab ?? (BillingStore.shared.isSignedIn ? 0 : 2)
+        _tab = State(initialValue: start)
+    }
 
     var body: some View {
         VStack(spacing: 16) {
@@ -21,23 +30,25 @@ struct SettingsView: View {
                 Picker("", selection: $tab) {
                     Text("General").tag(0)
                     Text("Shortcuts").tag(1)
-                    Text("About").tag(2)
+                    Text("Plan").tag(2)
+                    Text("About").tag(3)
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 260)
+                .frame(width: 320)
             }
 
             Group {
                 switch tab {
                 case 1: shortcutsTab
-                case 2: aboutTab
+                case 2: planTab
+                case 3: aboutTab
                 default: generalTab
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .padding(22)
-        .frame(width: 560, height: 500)
+        .frame(width: 580, height: 620)
         .background(EditorTheme.canvasBackground)
         .preferredColorScheme(.light)
         .onDisappear { stopRecordingHotkey() }
@@ -170,6 +181,116 @@ struct SettingsView: View {
         .formStyle(.grouped)
     }
 
+    private var planTab: some View {
+        Form {
+            Section("Account") {
+                LabeledContent("Status", value: billing.isSignedIn ? "Connected" : "Not connected")
+                LabeledContent("Signed in", value: signedInLabel)
+                LabeledContent("Plan", value: billing.plan.displayName)
+                LabeledContent("Access", value: accessLabel)
+                if !billing.lastMessage.isEmpty {
+                    Text(billing.lastMessage)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if billing.isSignedIn {
+                    HStack {
+                        Button("Refresh") { Task { await billing.refreshEntitlement() } }
+                            .disabled(billing.isBusy)
+                        Button("Manage billing") { Task { await billing.openPortal() } }
+                        Spacer()
+                        Button("Sign out on this Mac") { billing.signOut() }
+                    }
+                } else {
+                    Button("Sign in and connect this Mac…") {
+                        billing.openSignIn()
+                    }
+                    Text("A browser window opens. Sign in there, then allow it to open ScreenshotSticky. This tab updates to Connected.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if !billing.isSignedIn {
+                Section("Or paste a Mac app key") {
+                    TextField("ss1.… key from the website", text: $keyDraft)
+                    HStack {
+                        Button("Paste & Connect") {
+                            if let token = BillingStore.tokenFromPasteboard() {
+                                keyDraft = token
+                                billing.applyDeviceToken(token)
+                            } else {
+                                billing.applyDeviceToken(keyDraft)
+                            }
+                        }
+                        Button("Connect") { billing.applyDeviceToken(keyDraft) }
+                    }
+                }
+            }
+
+            Section("Usage this month") {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Screenshots")
+                        Spacer()
+                        Text(billing.usageLabel(.screenshot)).monospacedDigit()
+                    }
+                    ProgressView(value: CaptureQuota.fraction(used: billing.screenshotsUsed, limit: billing.plan.monthlyScreenshotLimit))
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Video recordings")
+                        Spacer()
+                        Text(billing.usageLabel(.video)).monospacedDigit()
+                    }
+                    ProgressView(value: CaptureQuota.fraction(used: billing.videosUsed, limit: billing.plan.monthlyVideoLimit))
+                }
+                Text("Limits reset on the 1st of each month. Studios, tiles, and export stay included on every plan.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Upgrade") {
+                Button("Pro · $8 / mo · 1,000 shots · 100 recordings") {
+                    Task { await billing.startCheckout(plan: .pro) }
+                }
+                Button("Unlimited · $16 / mo") {
+                    Task { await billing.startCheckout(plan: .unlimited) }
+                }
+                Button("Lifetime · $39 once") {
+                    Task { await billing.startCheckout(plan: .lifetime) }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear {
+            billing.rolloverIfNeeded()
+            if billing.isSignedIn {
+                Task { await billing.refreshEntitlement() }
+            } else {
+                billing.beginClipboardWatch()
+            }
+        }
+        .onChange(of: billing.isSignedIn) { _, signedIn in
+            if signedIn { tab = 2 }
+        }
+    }
+
+    private var signedInLabel: String {
+        if !billing.isSignedIn { return "Not connected" }
+        if !billing.accountName.isEmpty { return billing.accountName }
+        if !billing.accountEmail.isEmpty { return billing.accountEmail }
+        return "Connected"
+    }
+
+    private var accessLabel: String {
+        if !billing.isSignedIn { return "Sign in to start" }
+        if billing.lifetime { return "Lifetime" }
+        if billing.hasPaidAccess { return "Current" }
+        if billing.trialActive { return "14-day trial" }
+        return "Free plan"
+    }
+
     private var aboutTab: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("ScreenshotSticky")
@@ -184,7 +305,7 @@ struct SettingsView: View {
             }
             .font(.body.monospaced())
             Spacer()
-            Text("Version 1.2.0 · Notarized Developer ID")
+            Text("Version 1.5.0 · Notarized Developer ID")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -266,18 +387,18 @@ final class SettingsWindowController {
     static let shared = SettingsWindowController()
     private var window: NSWindow?
 
-    func show() {
+    func show(planTab: Bool = false) {
         if let window, window.isVisible {
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
         }
-        let view = SettingsView(settings: AppSettings.shared)
+        let view = SettingsView(settings: AppSettings.shared, initialTab: planTab ? 2 : nil)
         let hosting = NSHostingController(rootView: view)
         let window = NSWindow(contentViewController: hosting)
         window.title = "ScreenshotSticky Settings"
         window.styleMask = [.titled, .closable, .miniaturizable]
-        window.setContentSize(NSSize(width: 580, height: 520))
+        window.setContentSize(NSSize(width: 600, height: 640))
         window.center()
         window.isReleasedWhenClosed = false
         GlassStyle.applyLightChrome(to: window)

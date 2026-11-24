@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Opening ScreenshotSticky…</title>
+  <meta name="robots" content="noindex" />
+</head>
+<body>
+  <p>Taking you to ScreenshotSticky…</p>
+  <script>
+    (function () {
+      const path = window.location.pathname.split("/").filter(Boolean);
+      const fromPath = path[0] === "r" ? (path[1] || "") : "";
+      const fromQuery = new URLSearchParams(window.location.search).get("code") || "";
+      const code = (fromPath || fromQuery || "").trim();
+      if (code) {
+        const maxAge = 60 * 60 * 24 * 60;
+        document.cookie = `ss_ref=${encodeURIComponent(code)}; Max-Age=${maxAge}; Path=/; SameSite=Lax`;
+        try { localStorage.setItem("ss_ref", code); } catch {}
+      }
+      const next = code ? `/pricing?ref=${encodeURIComponent(code)}` : "/pricing";
+      window.location.replace(next);
+    })();
+  </script>
+</body>
+</html>

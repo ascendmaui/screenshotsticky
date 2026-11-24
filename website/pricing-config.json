@@ -1,0 +1,5 @@
+{
+  "starter": { "name": "Starter", "price": 1, "screenshotsPerMonth": 200, "videosPerMonth": 50, "productId": "prod_V4zg6OAhAtt06y", "priceId": "price_1U4pgl6GhxbWOrW8zHxikhx6" },
+  "plus": { "name": "Plus", "price": 9, "screenshotsPerMonth": 1000, "videosPerMonth": 500, "productId": "prod_V4zgCiFWiJOsdP", "priceId": "price_1U4pgm6GhxbWOrW8WEboYqYK" },
+  "unlimited": { "name": "Unlimited", "price": 20, "screenshotsPerMonth": -1, "videosPerMonth": -1, "productId": "prod_V4zgYGITgeG1NG", "priceId": "price_1U4pgn6GhxbWOrW8l7t0QhP4" }
+}

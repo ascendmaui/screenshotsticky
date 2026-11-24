@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>You're in — ScreenshotSticky</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="/assets/icon.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+    <span class="orb orb-c"></span>
+  </div>
+
+  <header class="nav glass-pill">
+    <a class="logo" href="/">
+      <span class="logo-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="9" height="9" rx="2.5" fill="white" fill-opacity=".95"/><rect x="6" y="6" width="9" height="9" rx="2.5" fill="white" fill-opacity=".55"/></svg>
+      </span>
+      <span class="logo-text">Screenshot<span>Sticky</span></span>
+    </a>
+    <a class="btn btn-dark btn-sm" href="/account">Open account</a>
+  </header>
+
+  <main>
+    <section class="section">
+      <div class="glass-card panel success-panel">
+        <p class="center-label">Subscription active</p>
+        <h1 class="display center">You're unlocked.</h1>
+        <p class="panel-lede center" id="success-copy">You’re unlocked. We’re sending the Mac app key to ScreenshotSticky now.</p>
+        <ol class="success-steps">
+          <li>Allow the browser to open ScreenshotSticky</li>
+          <li>Settings should switch from Not connected to your account</li>
+          <li>If it does not, click Open ScreenshotSticky below</li>
+        </ol>
+        <p class="fine" id="status"></p>
+        <div class="dl-row">
+          <a class="btn btn-dark btn-lg" id="open-app" href="screenshotsticky://auth">Open ScreenshotSticky</a>
+          <a class="btn btn-glass btn-lg" href="/account?connect=1">Account</a>
+        </div>
+        <div id="key-wrap" class="hidden">
+          <p class="key-box" id="app-key"></p>
+        </div>
+        <div class="dl-row">
+          <a class="btn btn-dark btn-lg" href="/downloads/ScreenshotSticky-macOS-arm64.zip">Download for Mac</a>
+          <a class="btn btn-glass btn-lg" href="/pricing">Back to pricing</a>
+        </div>
+        <p class="fine" id="entitlement-status"></p>
+      </div>
+    </section>
+  </main>
+  <script src="/ref.js"></script>
+  <script src="/auth.js"></script>
+  <script src="/success.js"></script>
+</body>
+</html>

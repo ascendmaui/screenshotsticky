@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Affiliate program — ScreenshotSticky</title>
+  <meta name="description" content="Share ScreenshotSticky. Friends get 50% off. You get 50% off your next invoice plus a full marketing kit." />
+  <link rel="icon" href="/assets/icon.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="bg" aria-hidden="true"><span class="orb orb-a"></span><span class="orb orb-b"></span></div>
+  <header class="nav glass-pill">
+    <a class="logo" href="/"><span class="logo-text">Screenshot<span>Sticky</span></span></a>
+    <nav class="nav-links">
+      <a href="/pricing">Pricing</a>
+      <a href="/affiliate">Affiliates</a>
+      <a href="/account">Account</a>
+    </nav>
+    <a class="btn btn-dark btn-sm" href="/sign-up">Start free</a>
+  </header>
+  <main class="account-wrap">
+    <div class="glass-card panel">
+      <p class="center-label">Share the app</p>
+      <h1 class="display">Affiliate program</h1>
+      <p class="panel-lede">Give friends 50% off their first payment. When they subscribe, you get 50% off your next invoice. Use the kit below to post everywhere.</p>
+      <p class="status" id="status"></p>
+      <div class="share-row">
+        <input id="share-link" readonly placeholder="Sign in to get your link" />
+        <button class="btn btn-dark" id="copy-link" type="button">Copy link</button>
+      </div>
+      <p class="fine" id="aff-stats">Sign in to see conversions.</p>
+      <p class="fine">Public codes anyone can type at checkout: <code>FRIEND50</code>, <code>SS50</code>, <code>WELCOME20</code>.</p>
+    </div>
+
+    <div class="glass-card panel" style="margin-top:1.2rem">
+      <p class="center-label">Ready-to-post copy</p>
+      <h2>Captions</h2>
+      <div id="copy-list"></div>
+    </div>
+
+    <div class="glass-card panel" style="margin-top:1.2rem">
+      <p class="center-label">Marketing assets</p>
+      <h2>Images and clips</h2>
+      <p class="fine">Download anything here. No text baked in — add your own caption and link.</p>
+      <div class="asset-grid" id="asset-grid"></div>
+    </div>
+  </main>
+  <script src="/ref.js"></script>
+  <script src="/auth.js"></script>
+  <script>
+    async function boot() {
+      const status = document.getElementById("status");
+      const grid = document.getElementById("asset-grid");
+      const copies = document.getElementById("copy-list");
+      try {
+        await ScreenshotStickyAuth.bootClerk();
+        const headers = { "Content-Type": "application/json" };
+        if (window.Clerk?.session) {
+          headers.Authorization = `Bearer ${await window.Clerk.session.getToken()}`;
+        }
+        const ref = window.ScreenshotStickyRef?.read() || "";
+        const response = await fetch("/api/affiliate", {
+          method: window.Clerk?.user ? "POST" : "GET",
+          headers,
+          body: window.Clerk?.user ? JSON.stringify({ ref }) : undefined,
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not load affiliate kit");
+
+        (data.assets || []).forEach((asset) => {
+          const card = document.createElement("article");
+          card.className = "asset-card";
+          card.dataset.ratio = asset.ratio;
+          const media = asset.kind === "video"
+            ? `<video src="${asset.src}" muted loop playsinline controls></video>`
+            : `<img src="${asset.src}" alt="${asset.title}" />`;
+          card.innerHTML = `${media}<h3>${asset.title}</h3><p class="fine">${asset.use}</p><a class="btn btn-glass" href="${asset.src}" download>Download</a>`;
+          grid.appendChild(card);
+        });
+
+        const link = data.account?.affiliateUrl || "";
+        if (link) document.getElementById("share-link").value = link;
+        if (data.account) {
+          document.getElementById("aff-stats").textContent =
+            `${data.account.referralConverts || 0} paid referrals · your code ${data.account.affiliateCode}`;
+        }
+
+        (data.copy || []).forEach((item) => {
+          const wrap = document.createElement("div");
+          wrap.style.margin = "1rem 0";
+          wrap.innerHTML = `<p class="fine">${item.title}</p><p class="copy-box">${item.text}</p>`;
+          copies.appendChild(wrap);
+        });
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    }
+    document.getElementById("copy-link").addEventListener("click", async () => {
+      const value = document.getElementById("share-link").value;
+      if (!value) return;
+      try {
+        await navigator.clipboard.writeText(value);
+        document.getElementById("status").textContent = "Link copied.";
+      } catch {
+        document.getElementById("status").textContent = "Copy the link manually.";
+      }
+    });
+    boot();
+  </script>
+</body>
+</html>

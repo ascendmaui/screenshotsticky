@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Continuing…</title>
+  <link rel="stylesheet" href="/auth.css" />
+</head>
+<body class="auth-body">
+  <div class="auth-bg"></div>
+  <main class="auth-stage" style="grid-template-columns:1fr;justify-items:center">
+    <section class="auth-card"><h2>Finishing sign in…</h2><p id="status" class="status"></p></section>
+  </main>
+  <script src="/auth.js"></script>
+  <script>
+    ScreenshotStickyAuth.bootClerk()
+      .then(() => ScreenshotStickyAuth.finishRedirect())
+      .catch((error) => { document.getElementById("status").textContent = error.message; });
+  </script>
+</body>
+</html>

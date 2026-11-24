@@ -1,0 +1,34 @@
+{
+  "proProduct": "prod_V50w7TyBSDK68M",
+  "proMonthly": "price_1U4que6GhxbWOrW8gUFDd85p",
+  "proAnnual": "price_1U4que6GhxbWOrW8bgS6t7ic",
+  "foundingMonthly": "price_1U4que6GhxbWOrW86OSHv57Q",
+  "unlimitedProduct": "prod_V4zgYGITgeG1NG",
+  "unlimitedMonthly": "price_1U4quf6GhxbWOrW8r9junVOn",
+  "unlimitedAnnual": "price_1U4quf6GhxbWOrW8gRyXYgVT",
+  "unlimitedLegacyMonthly": "price_1U4pgn6GhxbWOrW8l7t0QhP4",
+  "lifetimeProduct": "prod_V50wOGwmvF93UV",
+  "lifetime": "price_1U4quf6GhxbWOrW8zYTp5wK7",
+  "legacy": {
+    "starter": {
+      "product": "prod_V4zg6OAhAtt06y",
+      "price": "price_1U4pgl6GhxbWOrW8zHxikhx6"
+    },
+    "plus": {
+      "product": "prod_V4zgCiFWiJOsdP",
+      "price": "price_1U4pgm6GhxbWOrW8WEboYqYK"
+    }
+  },
+  "coupons": {
+    "affiliate50": "affiliate50",
+    "referrer50": "referrer50",
+    "welcome20": "welcome20",
+    "hundred": "wBPGYfaB"
+  },
+  "promoCodes": {
+    "FRIEND50": "promo_1U4qv16GhxbWOrW8i6kIJ0sm",
+    "SS50": "promo_1U4qvC6GhxbWOrW8iW48aSOd",
+    "WELCOME20": "promo_1U4qvC6GhxbWOrW8Ln5OdSdW"
+  },
+  "foundingSlots": 200
+}

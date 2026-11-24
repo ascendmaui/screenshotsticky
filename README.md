@@ -11,9 +11,11 @@ Fast **screenshots** and **screen recordings** that pin as always-on-top sticky 
 
 ## Download
 
+Get the app from **[screenshotsticky.vercel.app](https://screenshotsticky.vercel.app)** — the source repo is private.
+
 ### Mac (recommended)
 
-1. [**ScreenshotSticky-macOS-arm64.zip**](https://github.com/johnmatveyev-lab/ScreenshotSticky/releases/latest/download/ScreenshotSticky-macOS-arm64.zip) (notarized)
+1. [**ScreenshotSticky-macOS-arm64.zip**](https://screenshotsticky.vercel.app/downloads/ScreenshotSticky-macOS-arm64.zip) (notarized)
 2. Unzip → drag **ScreenshotSticky.app** into **Applications**
 3. Open the app
 4. Grant **Screen & System Audio Recording** when asked  
@@ -23,9 +25,20 @@ Gatekeeper should accept the app as **Notarized Developer ID**. If macOS still p
 
 ### Windows
 
-1. Open the latest **[Release](https://github.com/johnmatveyev-lab/ScreenshotSticky/releases/latest)**
-2. Download **`ScreenshotSticky-Windows-*-x64.exe`** (NSIS installer)
-3. Run the installer and launch **ScreenshotSticky**
+1. Download the [Windows x64 installer](https://screenshotsticky.vercel.app/downloads/ScreenshotSticky-Windows-x64.exe)
+2. Run the installer and launch **ScreenshotSticky**
+
+## Pricing
+
+Create a free account, then subscribe to capture. Screenshots and video recordings are metered separately.
+
+| Plan | Price | Screenshots | Video recordings |
+|------|-------|-------------|------------------|
+| Starter | $1 / mo | 200 | 50 |
+| Plus | $9 / mo | 1,000 | 500 |
+| Unlimited | $20 / mo | Unlimited | Unlimited |
+
+Sign up at [screenshotsticky.vercel.app/sign-up](https://screenshotsticky.vercel.app/sign-up) (email, Google, or phone). In **Account**, create a Mac app key and paste it in **Settings → Plan**. Usage meters live there too.
 
 ## Features
 
@@ -54,7 +67,6 @@ Change bindings in **Settings → Shortcuts**.
 Requires macOS 14+ (Apple Silicon) and Xcode / CLT.
 
 ```bash
-git clone https://github.com/johnmatveyev-lab/ScreenshotSticky.git
 cd ScreenshotSticky
 chmod +x scripts/*.sh
 ./scripts/build-app.sh

@@ -1,0 +1,19 @@
+{
+  "brand": {
+    "name": "ScreenshotSticky",
+    "colors": ["#7c5cff", "#ff6b9d", "#22c1c3", "#0f1220"],
+    "site": "https://screenshotsticky.vercel.app"
+  },
+  "assets": [
+    { "file": "hero-desk.jpg", "type": "image", "ratio": "16:9" },
+    { "file": "hero-desk.mp4", "type": "video", "ratio": "16:9" },
+    { "file": "tiles-closeup.jpg", "type": "image", "ratio": "1:1" },
+    { "file": "tiles-closeup.mp4", "type": "video", "ratio": "1:1" },
+    { "file": "story-portrait.jpg", "type": "image", "ratio": "9:16" },
+    { "file": "story-portrait.mp4", "type": "video", "ratio": "9:16" },
+    { "file": "region-capture.jpg", "type": "image", "ratio": "16:9" },
+    { "file": "region-capture.mp4", "type": "video", "ratio": "16:9" },
+    { "file": "social-square.jpg", "type": "image", "ratio": "1:1" },
+    { "file": "unlimited-dusk.jpg", "type": "image", "ratio": "16:9" }
+  ]
+}

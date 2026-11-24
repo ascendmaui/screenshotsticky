@@ -190,3 +190,52 @@ final class ImageRenderExportTests: XCTestCase {
         XCTAssertEqual(r!.height, 50, accuracy: 0.1)
     }
 }
+
+final class CaptureQuotaTests: XCTestCase {
+    func testStarterBlocksAtTwoHundredScreenshots() {
+        XCTAssertTrue(CaptureQuota.canCapture(used: 199, limit: BillingPlan.starter.monthlyScreenshotLimit))
+        XCTAssertFalse(CaptureQuota.canCapture(used: 200, limit: BillingPlan.starter.monthlyScreenshotLimit))
+        XCTAssertEqual(BillingPlan.starter.monthlyVideoLimit, 50)
+    }
+
+    func testPlusHasSeparateVideoCap() {
+        XCTAssertEqual(BillingPlan.plus.monthlyScreenshotLimit, 1000)
+        XCTAssertEqual(BillingPlan.plus.monthlyVideoLimit, 500)
+        XCTAssertFalse(CaptureQuota.canCapture(used: 500, limit: BillingPlan.plus.monthlyVideoLimit))
+    }
+
+    func testNonePlanBlocksEverything() {
+        XCTAssertEqual(BillingPlan.none.monthlyScreenshotLimit, 0)
+        XCTAssertFalse(CaptureQuota.canCapture(used: 0, limit: BillingPlan.none.monthlyScreenshotLimit))
+    }
+
+    func testUnlimitedNeverBlocks() {
+        XCTAssertNil(BillingPlan.unlimited.monthlyScreenshotLimit)
+        XCTAssertNil(BillingPlan.unlimited.monthlyVideoLimit)
+        XCTAssertTrue(CaptureQuota.canCapture(used: 10_000, limit: nil))
+    }
+
+    func testMonthKeyUsesYearAndMonth() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let date = calendar.date(from: DateComponents(year: 2026, month: 8, day: 15))!
+        XCTAssertEqual(CaptureQuota.monthKey(for: date, calendar: calendar), "2026-08")
+    }
+
+    func testPlanLookupMapsLegacyNames() {
+        XCTAssertEqual(BillingPlan.fromEntitlementId("unlimited"), .unlimited)
+        XCTAssertEqual(BillingPlan.fromEntitlementId("pro"), .pro)
+        XCTAssertEqual(BillingPlan.fromEntitlementId("free"), .free)
+        XCTAssertEqual(BillingPlan.fromEntitlementId("lifetime"), .lifetime)
+        XCTAssertEqual(BillingPlan.fromEntitlementId("unknown"), .none)
+    }
+
+    func testFreeAndProLimits() {
+        XCTAssertEqual(BillingPlan.free.monthlyScreenshotLimit, 75)
+        XCTAssertEqual(BillingPlan.free.monthlyVideoLimit, 8)
+        XCTAssertEqual(BillingPlan.pro.monthlyScreenshotLimit, 1000)
+        XCTAssertEqual(BillingPlan.pro.monthlyVideoLimit, 100)
+        XCTAssertNil(BillingPlan.lifetime.monthlyScreenshotLimit)
+        XCTAssertNil(BillingPlan.trial.monthlyVideoLimit)
+    }
+}
