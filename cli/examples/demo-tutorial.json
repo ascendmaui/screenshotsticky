@@ -1,0 +1,16 @@
+{
+  "title": "ScreenshotSticky CLI: agents that film their own tutorials",
+  "voice": "Samantha",
+  "rate": 185,
+  "size": "1920x1080",
+  "segments": [
+    {"type": "title", "text": "Agents that film their own tutorials", "subtitle": "ScreenshotSticky CLI · sst", "duration": 3,
+     "narration": "This video was made end to end by an AI agent using the ScreenshotSticky command line tool."},
+    {"type": "slide", "text": "sst capture · sst record · sst say", "subtitle": "JSON output, clear exit codes, per-agent ledger",
+     "narration": "The agent captures the screen, records video, and writes its own narration, all from scripts it controls."},
+    {"type": "screen", "region": "0,0,1280,800", "min_duration": 3,
+     "narration": "Here is a live screen recording of a region of the display, captured with ScreenCaptureKit."},
+    {"type": "title", "text": "Stitched, titled, exported", "subtitle": "1080p H.264 + AAC, captions included", "duration": 2.5,
+     "narration": "Then it stitches every segment, adds titles and captions, and exports a YouTube ready video. No human touch."}
+  ]
+}
