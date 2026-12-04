@@ -120,6 +120,22 @@ Open **Settings → General → Recording Sources** to toggle **Screen**, **Syst
 - Disable all audio for a video-only `.mp4`, or disable **Screen** for an audio-only `.m4a` (`Recording_audio_*.m4a`).
 - Selections persist across launches; unplugged devices stay remembered and resume when reconnected.
 
+## Agents / CLI (`sst`)
+
+ScreenshotSticky includes `sst`, a native macOS 14+ CLI built for AI coding agents (Claude Code, ChatGPT, Google Antigravity, Grok Bot, etc.) and automation scripts — supporting region/window screenshots, multi-track screen & audio recording (`--no-screen`, `--system-audio`, `--mic`, repeatable `--input`), on-device TTS narration, and scripted tutorial videos with `.srt` captions.
+
+**No API key is required.** `SST_API_KEY` and `SST_BROKER_URL` are optional and only for reporting usage to a private `agent-broker`.
+
+```bash
+git clone https://github.com/ascendmaui/screenshotsticky && cd screenshotsticky && ./cli/scripts/install.sh
+sst doctor --request
+sst list sources --json
+```
+
+- Agent reference & JSON schemas: [`cli/AGENTS.md`](cli/AGENTS.md)
+- Agent skill (`name: screenshotsticky-sst`): [`cli/SKILL.md`](cli/SKILL.md)
+- CLI overview: [`cli/README.md`](cli/README.md)
+
 ## Default shortcuts (macOS)
 
 | Action | Shortcut |
@@ -191,7 +207,7 @@ screenshotsticky/
 ├── Sources/ScreenshotSticky/       # macOS app
 ├── Sources/ScreenshotStickyCore/   # Shared pure logic (tested)
 ├── Tests/ScreenshotStickyTests/
-├── cli/                            # sst agent CLI & SKILL.md
+├── cli/                            # `sst` agent CLI (SwiftPM package, AGENTS.md, SKILL.md)
 ├── windows/                        # Windows Electron app
 ├── website/                        # Marketing lander (Vercel)
 ├── scripts/build-app.sh
