@@ -86,8 +86,8 @@ Sign up at [screenshotsticky.vercel.app/sign-up](https://screenshotsticky.vercel
 
 ### Mac (Apple Silicon)
 
-1. Download [**ScreenshotSticky-macOS-arm64.zip**](https://screenshotsticky.vercel.app/downloads/ScreenshotSticky-macOS-arm64.zip) (v1.5.0, notarized) or [**ScreenshotSticky-1.5.0.dmg**](https://screenshotsticky.vercel.app/downloads/ScreenshotSticky-1.5.0.dmg) — or browse all builds on the [Releases page](https://github.com/ascendmaui/screenshotsticky/releases)
-   `SHA-256: SHA256_PLACEHOLDER_DMG`
+1. Download [**ScreenshotSticky-macOS-arm64.zip**](https://screenshotsticky.vercel.app/downloads/ScreenshotSticky-macOS-arm64.zip) (v1.5.0 build 13, notarized) — or browse all builds on the [Releases page](https://github.com/ascendmaui/screenshotsticky/releases)
+   `SHA-256 (zip): beabb58896da1d3739a465621d40b89e80a11459bed4dfe2c9a9cd799beb6113`
 2. Unzip → drag **ScreenshotSticky.app** into **Applications**
 3. Open the app
 4. Grant **Screen & System Audio Recording** and **Microphone** when asked  
