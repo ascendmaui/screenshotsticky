@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import CoreText
+import ScreenshotStickyCore
 
 struct ToolResult { let status: Int32; let out: String; let err: String }
 
@@ -47,7 +48,7 @@ func synthesize(text: String, voice: String?, rate: Int?, output: URL) throws ->
     return Double(f.length) / f.fileFormat.sampleRate
 }
 
-func cmdSay(_ args: Args) throws -> JSON {
+public func cmdSay(_ args: Args) throws -> JSON {
     let text = args.opt("text") ?? args.positionals.joined(separator: " ")
     guard !text.isEmpty else { throw SSTError.usage("say \"text\" [-o out.m4a] [--voice NAME] [--rate WPM]") }
     let out = args.output(default: defaultMediaDir().appendingPathComponent("narration-\(timestamp()).m4a").path)
@@ -136,7 +137,7 @@ func makeCard(text: String, subtitle: String?, duration: Double, size: CGSize, o
     try await writeStillVideo(image: img, duration: duration, size: size, output: output)
 }
 
-func cmdTitle(_ args: Args) async throws -> JSON {
+public func cmdTitle(_ args: Args) async throws -> JSON {
     let text = args.opt("text") ?? args.positionals.joined(separator: " ")
     guard !text.isEmpty || args.opt("image") != nil else { throw SSTError.usage("title --text \"...\" [--subtitle ...] [--duration 3] [--size 1920x1080] [--image png] -o out.mp4") }
     let size = try parseSize(args.opt("size") ?? "1920x1080")
@@ -262,7 +263,7 @@ func composeAndExport(clips: [ClipSpec], output: URL, renderSize: CGSize?, overl
     return CMTimeGetSeconds(cursor)
 }
 
-func cmdStitch(_ args: Args) async throws -> JSON {
+public func cmdStitch(_ args: Args) async throws -> JSON {
     let inputs = args.positionals.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
     guard !inputs.isEmpty else { throw SSTError.usage("stitch a.mp4 b.mov ... [--audio narration.m4a] [--size 1920x1080] -o out.mp4") }
     for i in inputs where !FileManager.default.fileExists(atPath: i.path) { throw SSTError.usage("missing input \(i.path)") }
@@ -275,7 +276,7 @@ func cmdStitch(_ args: Args) async throws -> JSON {
 }
 
 /// YouTube-ready export: 1920x1080 (letterboxed), H.264 + AAC, faststart MP4.
-func cmdExport(_ args: Args) async throws -> JSON {
+public func cmdExport(_ args: Args) async throws -> JSON {
     guard let inp = args.positionals.first else { throw SSTError.usage("export in.mov [--size 1920x1080] -o out.mp4") }
     let input = URL(fileURLWithPath: (inp as NSString).expandingTildeInPath)
     let size = try parseSize(args.opt("size") ?? "1920x1080")
@@ -295,6 +296,7 @@ func probe(_ url: URL) async throws -> JSON {
             let b = [UInt8((c >> 24) & 0xff), UInt8((c >> 16) & 0xff), UInt8((c >> 8) & 0xff), UInt8(c & 0xff)]
             return String(bytes: b, encoding: .ascii) ?? "\(c)" } ?? "?"
         var j: JSON = ["type": t.mediaType.rawValue, "codec": codec.trimmingCharacters(in: .whitespaces)]
+        if let title = await MultiTrackRecordingWriter.readTrackTitle(from: t) { j["title"] = title }
         if t.mediaType == .video { j["width"] = Int(size.width); j["height"] = Int(size.height); j["fps"] = Double(rate) }
         tracks.append(j)
     }
@@ -302,7 +304,7 @@ func probe(_ url: URL) async throws -> JSON {
     return ["output": url, "seconds": d, "bytes": bytes, "tracks": tracks]
 }
 
-func cmdProbe(_ args: Args) async throws -> JSON {
+public func cmdProbe(_ args: Args) async throws -> JSON {
     guard let p = args.positionals.first else { throw SSTError.usage("probe file") }
     var r = try await probe(URL(fileURLWithPath: (p as NSString).expandingTildeInPath)); r["ok"] = true; return r
 }

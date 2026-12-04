@@ -31,7 +31,7 @@ struct TutorialScript: Decodable {
     let segments: [Segment]
 }
 
-func cmdTutorial(_ args: Args) async throws -> JSON {
+public func cmdTutorial(_ args: Args) async throws -> JSON {
     guard let path = args.positionals.first else { throw SSTError.usage("tutorial script.json [-o out.mp4] [--fallback-slides] [--plan]") }
     let scriptURL = URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
     let script: TutorialScript

@@ -9,13 +9,13 @@ import Foundation
 /// everything else (say/title/stitch/export/probe/usage) runs locally.
 ///
 /// Wire format: one JSON line request {"argv": [...], "agent": "...", "run_id": "..."} -> one JSON line response.
-enum Daemon {
-    static var socketPath: String { UsageLog.dir.appendingPathComponent("sstd.sock").path }
-    static let forwarded: Set<String> = ["capture", "screenshot", "record", "list", "doctor", "tutorial"]
+public enum Daemon {
+    public static var socketPath: String { UsageLog.dir.appendingPathComponent("sstd.sock").path }
+    public static let forwarded: Set<String> = ["capture", "screenshot", "record", "list", "doctor", "tutorial"]
 
     // MARK: client
 
-    static func forward(argv: [String], agent: String, runId: String) -> JSON? {
+    public static func forward(argv: [String], agent: String, runId: String) -> JSON? {
         if ProcessInfo.processInfo.environment["SST_NO_DAEMON"] == "1" { return nil }
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
@@ -48,6 +48,7 @@ enum Daemon {
         while i < out.count {
             if (out[i] == "-o" || out[i] == "--output") && i + 1 < out.count { out[i + 1] = abs(out[i + 1]); i += 1 }
             else if out[i].hasPrefix("--output=") { out[i] = "--output=" + abs(String(out[i].dropFirst(9))) }
+            else if out[i].hasPrefix("-o=") { out[i] = "-o=" + abs(String(out[i].dropFirst(3))) }
             i += 1
         }
         if out.first == "tutorial", out.count > 1, !out[1].hasPrefix("-") { out[1] = abs(out[1]) }
@@ -64,7 +65,7 @@ enum Daemon {
 
     @MainActor static var sessions: [String: (stop: StopSignal, task: Task<JSON, Error>, state: JSON)] = [:]
 
-    static func serve() -> Never {
+    public static func serve() -> Never {
         daemonMode = true
         signal(SIGPIPE, SIG_IGN)
         try? FileManager.default.createDirectory(at: UsageLog.dir, withIntermediateDirectories: true)
@@ -89,7 +90,7 @@ enum Daemon {
         exit(0)
     }
 
-    static func forwardPing() -> Bool {
+    public static func forwardPing() -> Bool {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0); defer { close(fd) }
         var addr = sockaddr_un(); addr.sun_family = sa_family_t(AF_UNIX)
         let path = socketPath
@@ -136,7 +137,7 @@ enum Daemon {
         case "start":
             let id = args.opt("session") ?? "rec-" + UUID().uuidString.prefix(8).lowercased()
             guard sessions[id] == nil else { throw SSTError.usage("session \(id) already exists") }
-            let out = args.output(default: defaultMediaDir().appendingPathComponent("recording-\(timestamp()).mp4").path)
+            let out = args.output(default: RecordingPlanResolver.defaultOutputURL(isAudioOnly: args.has("no-screen")).path)
             let stop = StopSignal(installSignals: false)
             let maxD = try args.double("max-duration") ?? 3600
             let box = StartBox()
@@ -144,7 +145,8 @@ enum Daemon {
                 do {
                     let r = try await recordScreen(args: args, output: out, duration: maxD, stop: stop, stopFile: nil, during: { box.started = true })
                     return ["ok": true, "session": id, "agent": agent, "state": "finished", "output": r.output, "seconds": r.seconds,
-                            "frames": r.frames, "mic": r.mic, "system_audio": r.systemAudio, "media_seconds": r.seconds]
+                            "screen": r.screen, "frames": r.frames, "mic": r.mic, "system_audio": r.systemAudio,
+                            "tracks": r.tracks, "media_seconds": r.seconds]
                 } catch { box.error = error; throw error }
             }
             sessions[id] = (stop, task, ["session": id, "agent": agent, "output": out, "started_at": Date(), "state": "recording"])

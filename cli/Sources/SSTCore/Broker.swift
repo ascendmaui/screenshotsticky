@@ -82,7 +82,7 @@ struct BrokerAuth: AuthProvider {
 
 /// `sst sync [--dry-run] [--batch 500]`: upload this agent's ledger lines to the broker (idempotent server-side).
 /// Each agent keeps its own byte cursor, so several agents sharing one Mac ledger each sync only their own lines.
-func cmdSync(_ args: Args, ctx: AgentContext) throws -> JSON {
+public func cmdSync(_ args: Args, ctx: AgentContext) throws -> JSON {
     guard let key = ProcessInfo.processInfo.environment["SST_API_KEY"], !key.isEmpty else {
         throw SSTError(code: .auth, kind: "auth_required", message: "sync needs SST_API_KEY")
     }

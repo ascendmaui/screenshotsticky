@@ -8,11 +8,11 @@ enum KnownAgent: String, CaseIterable {
          grokBot = "grok-bot", supergrok = "supergrok", human = "human", unknown = "unknown"
 }
 
-struct AgentContext {
-    let agent: String
-    let keyFingerprint: String?   // sha256(key) prefix; the key itself is never stored or printed
-    let authMode: String          // "unverified" (stub) | "verified" (WS2)
-    let runId: String
+public struct AgentContext {
+    public let agent: String
+    public let keyFingerprint: String?   // sha256(key) prefix; the key itself is never stored or printed
+    public let authMode: String          // "unverified" (stub) | "verified" (WS2)
+    public let runId: String
 }
 
 protocol AuthProvider {
@@ -34,16 +34,16 @@ struct LocalStubAuth: AuthProvider {
     }
 }
 
-enum UsageLog {
-    static var dir: URL {
+public enum UsageLog {
+    public static var dir: URL {
         if let o = ProcessInfo.processInfo.environment["SST_HOME"] { return URL(fileURLWithPath: o) }
         return FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/ScreenshotSticky/cli")
     }
-    static var file: URL { dir.appendingPathComponent("usage.jsonl") }
+    public static var file: URL { dir.appendingPathComponent("usage.jsonl") }
 
     /// Append one JSON line atomically (O_APPEND + flock) so concurrent agents never interleave.
-    static func append(_ rec: JSON) {
+    public static func append(_ rec: JSON) {
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let data = try JSONSerialization.data(withJSONObject: Out.sanitize(rec), options: [.sortedKeys]) + Data("\n".utf8)
@@ -59,7 +59,7 @@ enum UsageLog {
     }
 
     /// Strip anything that looks like a secret from recorded args.
-    static func redact(_ args: [String]) -> [String] {
+    public static func redact(_ args: [String]) -> [String] {
         var out: [String] = []
         var hideNext = false
         for a in args {
@@ -82,7 +82,7 @@ enum UsageLog {
     }
 }
 
-func resolveAgent(_ args: Args) throws -> AgentContext {
+public func resolveAgent(_ args: Args) throws -> AgentContext {
     let env = ProcessInfo.processInfo.environment
     let agent = (args.opt("agent") ?? env["SST_AGENT"] ?? "unknown").lowercased()
     if KnownAgent(rawValue: agent) == nil {
@@ -96,7 +96,7 @@ func resolveAgent(_ args: Args) throws -> AgentContext {
 }
 
 /// `sst usage [--agent X] [--since ISO]` summarizes the ledger: counts, failures, media minutes per agent.
-func cmdUsage(_ args: Args) throws -> JSON {
+public func cmdUsage(_ args: Args) throws -> JSON {
     var recs = UsageLog.read()
     if let a = args.opt("agent") { recs = recs.filter { ($0["agent"] as? String) == a } }
     if let since = args.opt("since") { recs = recs.filter { (($0["ts"] as? String) ?? "") >= since } }

@@ -9,3 +9,5 @@ if [[ -d /Applications/Xcode.app/Contents/Developer ]]; then
 fi
 echo "→ swift test (ScreenshotStickyCore + app typecheck + XCTest)"
 swift test "$@"
+echo "→ swift test (cli / SSTCore + SSTTests)"
+(cd "$ROOT/cli" && swift test)

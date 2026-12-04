@@ -24,9 +24,9 @@ ok('verify bad key -> 401', (await j('POST', '/v1/sst/verify', 'sst_bogus_' + 'x
 await new Promise((r) => setTimeout(r, 1100));
 const now = new Date().toISOString();
 const recs = [
-  { ts: now, v: '0.1.0', agent: 'claude-code', command: 'capture', args: ['--region', '0,0,10,10'], exit_code: 0, duration_ms: 150, media_seconds: 0, host: 'contract-test', run_id: 'r1', pid: 1, output: '/Users/x/secret/path/shot.png', key_fp: fp(key) },
-  { ts: now, v: '0.1.0', agent: 'claude-code', command: 'record', args: ['--duration', '120'], exit_code: 0, duration_ms: 120500, media_seconds: 120, host: 'contract-test', run_id: 'r2', pid: 2 },
-  { ts: now, v: '0.1.0', agent: 'chatgpt', command: 'capture', args: ['--api-key=sk_live_abcdefghijklmnop'], exit_code: 7, error_kind: 'timeout', error: 'stall', host: 'contract-test', run_id: 'r3', pid: 3 },
+  { ts: now, v: '1.5.0', agent: 'claude-code', command: 'capture', args: ['--region', '0,0,10,10'], exit_code: 0, duration_ms: 150, media_seconds: 0, host: 'contract-test', run_id: 'r1', pid: 1, output: '/Users/x/secret/path/shot.png', key_fp: fp(key) },
+  { ts: now, v: '1.5.0', agent: 'claude-code', command: 'record', args: ['--duration', '120'], exit_code: 0, duration_ms: 120500, media_seconds: 120, host: 'contract-test', run_id: 'r2', pid: 2 },
+  { ts: now, v: '1.5.0', agent: 'chatgpt', command: 'capture', args: ['--api-key=' + 'sk_' + 'live_' + 'x'.repeat(24)], exit_code: 7, error_kind: 'timeout', error: 'stall', host: 'contract-test', run_id: 'r3', pid: 3 },
   { ts: 'not-a-date', command: 'x' },
 ];
 const up = await j('POST', '/v1/sst/usage', key, { records: recs });
