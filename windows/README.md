@@ -28,7 +28,7 @@ npm run dist:ci
 
 Artifacts land in `windows/dist/`:
 
-- `ScreenshotSticky-Windows-1.2.0-x64.exe` (NSIS installer)
+- `ScreenshotSticky-Windows-1.5.0-x64.exe` (NSIS installer)
 - portable build from electron-builder
 
 ## Notes

@@ -1,4 +1,4 @@
-# Production checklist — ScreenshotSticky 1.2.0
+# Production checklist — ScreenshotSticky 1.5.0
 
 ## App (macOS)
 
@@ -6,7 +6,7 @@
 - [x] Hardened runtime
 - [x] Apple notary **Accepted** + staple validated
 - [x] Gatekeeper: `spctl -a` → **accepted** (Notarized Developer ID)
-- [x] Version **1.2.0** (CFBundleVersion 3)
+- [x] Version **1.5.0** (CFBundleVersion 12)
 - [x] Artifact: `ScreenshotSticky-macOS-arm64.zip`
 
 ## App (Windows)
@@ -23,7 +23,7 @@
 
 ## Distribution
 
-- [x] GitHub Release `v1.2.0` updated with notarized Mac zip (+ Windows when attached)
+- [x] GitHub Release `v1.5.0` updated with notarized Mac zip (+ Windows when attached)
 - [x] Website download CTAs → latest release
 - [x] README production install path (no ad-hoc primary path)
 
@@ -42,5 +42,5 @@ export APPLE_ID=…
 export APPLE_TEAM_ID=L85AF3V872
 export APPLE_APP_SPECIFIC_PASSWORD=…
 INSTALL_TO_APPLICATIONS=0 ./scripts/build-app.sh && ./scripts/notarize.sh
-gh release upload v1.2.0 dist/ScreenshotSticky-macOS-arm64.zip --clobber
+gh release upload v1.5.0 dist/ScreenshotSticky-macOS-arm64.zip --clobber
 ```

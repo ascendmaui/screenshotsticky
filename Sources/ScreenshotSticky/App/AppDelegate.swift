@@ -148,6 +148,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         helpItem.submenu = helpMenu
         helpMenu.addItem(withTitle: "ScreenshotSticky Help", action: #selector(menuOnboarding), keyEquivalent: "?")
             .keyEquivalentModifierMask = [.command]
+        helpMenu.addItem(NSMenuItem.separator())
+        helpMenu.addItem(withTitle: "Star us on GitHub", action: #selector(openGitHubRepo), keyEquivalent: "")
 
         for item in [appMenu, captureMenu, windowMenu, helpMenu].flatMap(\.items) {
             if item.action == #selector(menuScreenshot)
@@ -155,7 +157,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 || item.action == #selector(menuShowStrip)
                 || item.action == #selector(menuOnboarding)
                 || item.action == #selector(menuSettings)
-                || item.action == #selector(showAbout) {
+                || item.action == #selector(showAbout)
+                || item.action == #selector(openGitHubRepo) {
                 item.target = self
             }
         }
@@ -225,6 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem.separator())
         menu.addItem(withTitle: "Clear All Tiles", action: #selector(menuClearTiles), keyEquivalent: "")
         menu.addItem(withTitle: "Reveal Captures Folder", action: #selector(menuRevealFolder), keyEquivalent: "")
+        menu.addItem(withTitle: "Star us on GitHub", action: #selector(openGitHubRepo), keyEquivalent: "")
         menu.addItem(NSMenuItem.separator())
         menu.addItem(withTitle: "Quit ScreenshotSticky", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
@@ -281,6 +285,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @objc private func openGitHubRepo() {
+        Task { @MainActor in
+            if let url = URL(string: "https://github.com/ascendmaui/screenshotsticky") {
+                NSWorkspace.shared.open(url)
+            }
+        }
+    }
+
     @objc private func showAbout() {
         Task { @MainActor in
             let alert = NSAlert()
@@ -288,9 +300,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let shot = AppSettings.shared.binding(for: .screenshot).displayString
             let toggle = AppSettings.shared.binding(for: .recordToggle).displayString
             let hold = AppSettings.shared.binding(for: .recordHold).displayString
-            alert.informativeText = "Fast screenshots & recordings as sticky tiles.\n\nShortcuts:\nA then drag — region screenshot\nS then drag — region record\n\(shot) — full screenshot\n\(toggle) — toggle full record\nHold \(hold) — hold to record\n\nVersion 1.2.0"
+            alert.informativeText = "Fast screenshots & recordings as sticky tiles.\n\nShortcuts:\nA then drag — region screenshot\nS then drag — region record\n\(shot) — full screenshot\n\(toggle) — toggle full record\nHold \(hold) — hold to record\n\nVersion 1.5.0"
             alert.alertStyle = .informational
-            alert.runModal()
+            alert.addButton(withTitle: "OK")
+            alert.addButton(withTitle: "Star us on GitHub")
+            if alert.runModal() == .alertSecondButtonReturn {
+                self.openGitHubRepo()
+            }
         }
     }
 

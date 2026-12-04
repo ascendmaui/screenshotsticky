@@ -24,3 +24,31 @@ window.addEventListener(
   },
   { passive: true }
 );
+
+// Copy buttons for self-host code blocks
+document.querySelectorAll(".copy-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const code = btn.parentElement?.querySelector("code")?.textContent?.trim();
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = code;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    const prev = btn.textContent;
+    btn.textContent = "Copied";
+    btn.classList.add("copied");
+    window.setTimeout(() => {
+      btn.textContent = prev;
+      btn.classList.remove("copied");
+    }, 1600);
+  });
+});
