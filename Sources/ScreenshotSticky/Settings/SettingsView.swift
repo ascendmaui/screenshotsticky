@@ -186,7 +186,7 @@ struct SettingsView: View {
             }
             .font(.body.monospaced())
             Spacer()
-            Text("Version 1.2.0 · Notarized Developer ID")
+            Text("Version 1.5.0 · Notarized Developer ID")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
