@@ -62,6 +62,8 @@ struct SettingsView: View {
                 }
             }
 
+            RecordingSourcesSection()
+
             Section("Sticky Tiles") {
                 HStack {
                     Text("Tile width")

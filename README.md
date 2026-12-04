@@ -34,8 +34,18 @@ Gatekeeper should accept the app as **Notarized Developer ID**. If macOS still p
 - Sticky tiles: preview, dismiss, drag-out, double-click → studios
 - **Image Studio:** crop, annotate, adjust, PNG export
 - **Video Studio:** trim/split, captions/overlays, export
+- **Recording sources:** per-source toggles for Screen, System Audio, Microphone, and connected audio inputs — each saved as its own named audio track (or audio-only `.m4a`)
 - Menu bar + Dock, custom folders & shortcuts
 - macOS: ScreenCaptureKit · Windows: desktop capture via Electron
+
+## Recording sources (macOS)
+
+Open **Settings → General → Recording Sources** to toggle **Screen**, **System Audio**, the default **Microphone**, and any other connected audio input device independently.
+
+- Defaults to **Screen + System Audio** on first launch.
+- Each enabled audio source is written as its own named AAC track (`System Audio`, `Microphone (<device>)`, `Input: <device>`).
+- Disable all audio for a video-only `.mp4`, or disable **Screen** for an audio-only `.m4a` (`Recording_audio_*.m4a`).
+- Selections persist across launches; unplugged devices stay remembered and resume when reconnected.
 
 ## Default shortcuts (macOS)
 
