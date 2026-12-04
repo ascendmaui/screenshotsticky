@@ -1,6 +1,6 @@
 const { json, readJsonBody, siteUrl, PUBLIC_COUPONS } = require("../lib/plans");
 const { resolveActor } = require("../lib/clerk");
-const { loadAccount, attachReferral, foundingRemaining } = require("../lib/account");
+const { loadAccount, attachReferral } = require("../lib/account");
 
 const ASSETS = [
   {
@@ -77,11 +77,11 @@ const ASSETS = [
   },
   {
     id: "unlimited-dusk",
-    title: "Unlimited dusk",
+    title: "Premium dusk",
     kind: "image",
     ratio: "16:9",
     src: "/assets/marketing/unlimited-dusk.jpg",
-    use: "Lifetime / Unlimited campaigns",
+    use: "Premium plan campaigns",
   },
 ];
 
@@ -89,22 +89,22 @@ const COPY = [
   {
     id: "tweet",
     title: "X / Twitter",
-    text: "ScreenshotSticky pins every screenshot and recording as a frosted sticky on your Mac. Free to start, 14-day unlimited trial. {link}",
+    text: "ScreenshotSticky pins every screenshot and recording as a frosted sticky on your Mac. Free & open source to self-host ($0), or try Hosted free for 14 days ($5/month after). {link}",
   },
   {
     id: "reddit",
     title: "Reddit",
-    text: "I have been using ScreenshotSticky instead of a screenshot folder graveyard. Captures become tiles on the side of the screen. Free plan + a 14-day unlimited trial: {link}",
+    text: "I have been using ScreenshotSticky instead of a screenshot folder graveyard. Captures become sticky tiles on the side of the screen. MIT open source to self-host for $0, or Hosted with a free 14-day trial ($5/month after): {link}",
   },
   {
     id: "email",
     title: "Email",
-    text: "Quick one — if you live in screenshots, try ScreenshotSticky. Sign up is free, first 14 days are unlimited, and this link takes 50% off if you upgrade: {link}",
+    text: "Quick one — if you live in screenshots, try ScreenshotSticky. It's free & open source to self-host, or the hosted notarized Mac app comes with a free 14-day trial ($5/month after) and this link takes 50% off your first payment: {link}",
   },
   {
     id: "short",
     title: "Short caption",
-    text: "Capture. Pin. Keep going. 14 days unlimited, then a real free plan. {link}",
+    text: "Capture. Pin. Keep going. Free & open source to self-host, or Hosted with a free 14-day trial ($5/month after). {link}",
   },
 ];
 
@@ -152,7 +152,6 @@ module.exports = async (req, res) => {
         text: item.text.replaceAll("{link}", account.affiliateUrl || siteUrl()),
       })),
       coupons: PUBLIC_COUPONS,
-      foundingRemaining: await foundingRemaining(),
     });
   } catch (error) {
     json(res, error.status || 500, { error: error.message || "Affiliate lookup failed" });

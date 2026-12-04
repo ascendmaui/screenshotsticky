@@ -89,6 +89,7 @@ final class PermissionsManager: ObservableObject {
     func openAccessibilitySettings() { openPrivacyPane("Privacy_Accessibility") }
     func openInputMonitoringSettings() { openPrivacyPane("Privacy_ListenEvent") }
     func openScreenRecordingSettings() { openPrivacyPane("Privacy_ScreenCapture") }
+    func openMicrophoneSettings() { openPrivacyPane("Privacy_Microphone") }
 
     private func openPrivacyPane(_ anchor: String) {
         let candidates = [

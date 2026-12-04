@@ -102,7 +102,7 @@ final class BillingStore: ObservableObject {
     func canStartCapture(_ kind: CaptureKind) -> Bool {
         rolloverIfNeeded()
         guard isSignedIn else { return false }
-        if trialActive || lifetime || plan == .trial || plan == .unlimited || plan == .lifetime {
+        if trialActive || lifetime || plan.isUnlimited {
             return true
         }
         let limit = kind == .video ? plan.monthlyVideoLimit : plan.monthlyScreenshotLimit
@@ -129,6 +129,10 @@ final class BillingStore: ObservableObject {
 
     func openPricing() {
         NSWorkspace.shared.open(Self.siteURL.appendingPathComponent("pricing"))
+    }
+
+    func openSelfHost() {
+        NSWorkspace.shared.open(URL(string: "https://screenshotsticky.vercel.app/#self-host")!)
     }
 
     func beginClipboardWatch(seconds: Int = 180) {
@@ -225,6 +229,7 @@ final class BillingStore: ObservableObject {
     }
 
     func startCheckout(plan chosen: BillingPlan) async {
+        guard chosen == .hosted else { return }
         openPricing()
     }
 

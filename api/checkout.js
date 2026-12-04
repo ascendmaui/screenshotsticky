@@ -12,7 +12,6 @@ const { resolveActor } = require("../lib/clerk");
 const {
   ensureStripeCustomer,
   listCustomerSubscriptions,
-  foundingRemaining,
   attachReferral,
 } = require("../lib/account");
 
@@ -42,9 +41,13 @@ module.exports = async (req, res) => {
       actor.user = await attachReferral(actor.user, body.ref);
     }
 
-    let resolved = resolveCheckoutPlan(body);
+    const resolved = resolveCheckoutPlan(body);
     if (!resolved) {
-      json(res, 400, { error: "Unknown plan." });
+      json(res, 400, { error: "Unknown or unavailable plan." });
+      return;
+    }
+    if (resolved.error) {
+      json(res, resolved.status || 503, { error: resolved.error });
       return;
     }
 
@@ -54,24 +57,6 @@ module.exports = async (req, res) => {
     const existing = (await listCustomerSubscriptions(stripe, customer.id)).find((sub) =>
       isPaidStatus(sub.status)
     );
-
-    const remaining = await foundingRemaining(stripe);
-    if (
-      resolved.plan.id === "founding" ||
-      (resolved.plan.id === "pro" && resolved.interval !== "year" && remaining > 0 && body.founding !== false)
-    ) {
-      if (remaining > 0) {
-        resolved = {
-          plan: require("../lib/plans").PLANS.founding,
-          priceId: CATALOG.foundingMonthly,
-          mode: "subscription",
-          interval: "month",
-        };
-      } else if (resolved.plan.id === "founding") {
-        json(res, 409, { error: "Founding slots are gone. Pro is $8/mo." });
-        return;
-      }
-    }
 
     if (existing && resolved.mode === "subscription") {
       const item = existing.items.data[0];
@@ -93,7 +78,6 @@ module.exports = async (req, res) => {
     }
 
     const referred = Boolean((actor.user.private_metadata || {}).referredBy);
-    const applyAffiliate = referred && resolved.plan.id !== "founding";
     const sessionParams = {
       customer: customer.id,
       line_items: [{ price: resolved.priceId, quantity: 1 }],
@@ -102,28 +86,25 @@ module.exports = async (req, res) => {
       client_reference_id: actor.user.id,
       integration_identifier: integrationIdentifier("ss-web-checkout"),
       managed_payments: { enabled: false },
+      mode: "subscription",
+      payment_method_collection: "always",
       metadata: {
         app: "screenshotsticky",
         plan: resolved.plan.id,
         userId: actor.user.id,
         referredBy: (actor.user.private_metadata || {}).referredBy || "",
       },
+      subscription_data: {
+        metadata: {
+          app: "screenshotsticky",
+          plan: resolved.plan.id,
+          userId: actor.user.id,
+          referredBy: (actor.user.private_metadata || {}).referredBy || "",
+        },
+      },
     };
 
-    if (resolved.mode === "payment") {
-      sessionParams.mode = "payment";
-      sessionParams.payment_intent_data = {
-        metadata: sessionParams.metadata,
-      };
-    } else {
-      sessionParams.mode = "subscription";
-      sessionParams.payment_method_collection = "always";
-      sessionParams.subscription_data = {
-        metadata: sessionParams.metadata,
-      };
-    }
-
-    if (applyAffiliate) {
+    if (referred) {
       sessionParams.discounts = [discountFor(CATALOG.coupons.affiliate50)];
     } else {
       sessionParams.allow_promotion_codes = true;

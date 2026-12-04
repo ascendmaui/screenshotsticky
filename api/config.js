@@ -1,5 +1,4 @@
 const { catalogForSite, json } = require("../lib/plans");
-const { foundingRemaining } = require("../lib/account");
 
 function frontendApiFromKey(publishableKey) {
   try {
@@ -18,15 +17,9 @@ module.exports = async (req, res) => {
   }
   const clerkPublishableKey =
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || process.env.CLERK_PUBLISHABLE_KEY || "";
-  let founding = 200;
-  try {
-    founding = await foundingRemaining();
-  } catch {
-    // Stripe may be unset in local preview
-  }
   json(res, 200, {
     clerkPublishableKey,
     clerkFrontendApi: frontendApiFromKey(clerkPublishableKey),
-    ...catalogForSite(founding),
+    ...catalogForSite(),
   });
 };

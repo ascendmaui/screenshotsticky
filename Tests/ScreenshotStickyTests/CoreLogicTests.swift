@@ -222,17 +222,26 @@ final class CaptureQuotaTests: XCTestCase {
         XCTAssertEqual(CaptureQuota.monthKey(for: date, calendar: calendar), "2026-08")
     }
 
-    func testPlanLookupMapsLegacyNames() {
+    func testPlanLookupMapsCurrentAndLegacyNames() {
+        XCTAssertEqual(BillingPlan.fromEntitlementId("hosted"), .hosted)
+        XCTAssertEqual(BillingPlan.fromEntitlementId("premium"), .premium)
         XCTAssertEqual(BillingPlan.fromEntitlementId("unlimited"), .unlimited)
         XCTAssertEqual(BillingPlan.fromEntitlementId("pro"), .pro)
+        XCTAssertEqual(BillingPlan.fromEntitlementId("founding"), .founding)
         XCTAssertEqual(BillingPlan.fromEntitlementId("free"), .free)
         XCTAssertEqual(BillingPlan.fromEntitlementId("lifetime"), .lifetime)
         XCTAssertEqual(BillingPlan.fromEntitlementId("unknown"), .none)
     }
 
-    func testFreeAndProLimits() {
+    func testHostedPremiumAndLegacyLimits() {
         XCTAssertEqual(BillingPlan.free.monthlyScreenshotLimit, 75)
         XCTAssertEqual(BillingPlan.free.monthlyVideoLimit, 8)
+        XCTAssertEqual(BillingPlan.hosted.monthlyScreenshotLimit, 1000)
+        XCTAssertEqual(BillingPlan.hosted.monthlyVideoLimit, 100)
+        XCTAssertEqual(BillingPlan.hosted.monthlyPriceUSD, 5)
+        XCTAssertNil(BillingPlan.premium.monthlyScreenshotLimit)
+        XCTAssertNil(BillingPlan.premium.monthlyVideoLimit)
+        XCTAssertEqual(BillingPlan.premium.monthlyPriceUSD, 10)
         XCTAssertEqual(BillingPlan.pro.monthlyScreenshotLimit, 1000)
         XCTAssertEqual(BillingPlan.pro.monthlyVideoLimit, 100)
         XCTAssertNil(BillingPlan.lifetime.monthlyScreenshotLimit)

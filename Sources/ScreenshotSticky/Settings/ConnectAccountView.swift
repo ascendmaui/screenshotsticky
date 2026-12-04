@@ -24,8 +24,8 @@ struct ConnectAccountView: View {
             if billing.isSignedIn {
                 Text("Connected · \(billing.plan.displayName) · \(billing.accountName.isEmpty ? billing.accountEmail : billing.accountName)")
                     .foregroundStyle(.green)
-                if !billing.hasPaidAccess {
-                    Text("Subscribe on the website to start capturing.")
+                if !billing.hasPaidAccess && !billing.trialActive {
+                    Text("Start your free 14-day trial or subscribe to Hosted ($5/month) on the website.")
                         .foregroundStyle(GlassStyle.muted)
                 }
             } else {

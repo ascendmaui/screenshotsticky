@@ -24,23 +24,27 @@ struct PaywallView: View {
             usageRow("Video recordings", kind: .video)
 
             if !billing.isSignedIn {
-                Text("Sign in to start a 14-day unlimited trial. ScreenshotSticky connects automatically when you allow the app to open.")
+                Text("Sign in to start a free 14-day hosted trial ($5/month after), or self-host free under the MIT License.")
                     .foregroundStyle(GlassStyle.muted)
-                Button("Sign in and connect…") { billing.openSignIn() }
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button("Sign in and connect…") { billing.openSignIn() }
+                    Button("Self-host free ($0)") { billing.openSelfHost() }
+                }
                 TextField("Or paste a Mac app key", text: $billing.deviceToken)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { billing.applyDeviceToken(billing.deviceToken) }
                 Button("Connect key") { billing.applyDeviceToken(billing.deviceToken) }
             } else {
                 Text(billing.trialActive
-                     ? "Your unlimited trial is on. Upgrade any time to keep the higher limits after day 14."
-                     : "Free includes 75 screenshots and 8 recordings each month. Upgrade for more, or buy Lifetime once.")
+                     ? "Your free 14-day trial is active. Continue on Hosted ($5/month) after day 14, or self-host free under the MIT License."
+                     : "You reached your monthly limit. Upgrade to Hosted ($5/month) for 1,000 screenshots and 100 recordings per month, or self-host free under the MIT License.")
                     .foregroundStyle(GlassStyle.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    planButton(.pro)
-                    planButton(.unlimited)
-                    planButton(.lifetime)
+                HStack(alignment: .top, spacing: 10) {
+                    planButton(.hosted)
+                    premiumComingSoonButton
+                    selfHostButton
                 }
             }
 
@@ -59,14 +63,14 @@ struct PaywallView: View {
             }
         }
         .padding(22)
-        .frame(width: 580)
+        .frame(width: 600)
         .background(EditorTheme.canvasBackground)
         .preferredColorScheme(.light)
     }
 
     private var title: String {
         if !billing.isSignedIn { return "Sign in to capture" }
-        if billing.trialActive { return "Trial is active" }
+        if billing.trialActive { return "14-day free trial active" }
         return billing.blockedKind == .video ? "Recording limit reached" : "Screenshot limit reached"
     }
 
@@ -91,9 +95,41 @@ struct PaywallView: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(plan.displayName).font(.headline)
-                Text(plan == .lifetime ? "$\(plan.monthlyPriceUSD) once" : "$\(plan.monthlyPriceUSD)/mo")
+                Text("$\(plan.monthlyPriceUSD)/month")
                     .font(.subheadline.weight(.semibold))
                 Text(plan.blurb).font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+        }
+        .buttonStyle(.bordered)
+    }
+
+    private var premiumComingSoonButton: some View {
+        Button {
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Premium — coming soon").font(.headline)
+                Text("$10/month")
+                    .font(.subheadline.weight(.semibold))
+                Text(BillingPlan.premium.blurb).font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+        }
+        .buttonStyle(.bordered)
+        .disabled(true)
+    }
+
+    private var selfHostButton: some View {
+        Button {
+            billing.openSelfHost()
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Free & open source").font(.headline)
+                Text("$0 · Self-host")
+                    .font(.subheadline.weight(.semibold))
+                Text("Build from source under the MIT License").font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
@@ -119,7 +155,7 @@ final class PaywallWindowController {
         let window = NSWindow(contentViewController: hosting)
         window.title = "ScreenshotSticky"
         window.styleMask = [.titled, .closable]
-        window.setContentSize(NSSize(width: 600, height: 420))
+        window.setContentSize(NSSize(width: 620, height: 440))
         window.center()
         window.isReleasedWhenClosed = false
         GlassStyle.applyLightChrome(to: window)

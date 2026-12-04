@@ -23,7 +23,7 @@
     <key>CFBundleShortVersionString</key>
     <string>1.5.0</string>
     <key>CFBundleVersion</key>
-    <string>12</string>
+    <string>13</string>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>
@@ -52,7 +52,7 @@
     <key>NSScreenCaptureUsageDescription</key>
     <string>ScreenshotSticky needs Screen Recording permission to capture screenshots and record your screen with system audio.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Microphone access is used for voiceovers in the video editor.</string>
+    <string>Microphone access is used to capture your microphone and connected audio inputs during recordings, as well as voiceovers in the video editor.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>Speech recognition generates captions from your recording on-device.</string>
     <key>NSAppleEventsUsageDescription</key>

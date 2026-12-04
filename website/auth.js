@@ -1,4 +1,5 @@
 let clerk;
+let siteConfig = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -96,6 +97,7 @@ async function waitForClerk(timeoutMs = 8000) {
 async function bootClerk() {
   const response = await fetch("/api/config");
   const data = await response.json();
+  siteConfig = data;
   const pk = data.clerkPublishableKey;
   if (!pk) throw new Error("Clerk is not configured on the server yet.");
   const host = data.clerkFrontendApi || decodeFrontendApi(pk);
@@ -181,13 +183,27 @@ async function issueMacKey() {
 }
 
 function bindCheckoutButtons() {
+  const premiumEnabled = Boolean(siteConfig?.premiumCheckoutEnabled);
   document.querySelectorAll("[data-checkout]").forEach((button) => {
+    const plan = button.getAttribute("data-checkout");
+    if (plan === "premium") {
+      if (premiumEnabled) {
+        button.disabled = false;
+        button.removeAttribute("aria-disabled");
+        button.textContent = "Premium $10/mo";
+      } else {
+        button.disabled = true;
+        button.setAttribute("aria-disabled", "true");
+        button.textContent = "Premium — coming soon";
+      }
+    }
     button.addEventListener("click", async () => {
+      if (button.disabled) return;
       try {
         const data = await api("/api/checkout", {
           method: "POST",
           body: JSON.stringify({
-            plan: button.getAttribute("data-checkout"),
+            plan,
             ref: window.ScreenshotStickyRef?.read() || "",
           }),
         });
@@ -321,9 +337,9 @@ async function initAccount() {
     if ($("trial-line")) {
       if (me.trialActive && me.trialEndsAt) {
         const days = Math.max(0, Math.ceil((me.trialEndsAt * 1000 - Date.now()) / 86400000));
-        $("trial-line").textContent = `${days} day${days === 1 ? "" : "s"} left on your unlimited trial.`;
+        $("trial-line").textContent = `${days} day${days === 1 ? "" : "s"} left on your 14-day free trial.`;
       } else if (me.lifetime) {
-        $("trial-line").textContent = "Lifetime unlock. No renewals.";
+        $("trial-line").textContent = "Unlimited access active. No renewals.";
       } else {
         $("trial-line").textContent = me.affiliateUrl ? `Share ${me.affiliateUrl} — friends get 50% off.` : "";
       }
@@ -343,7 +359,11 @@ async function initAccount() {
       }
     });
     if (!me.paid) {
-      setStatus(me.trialActive ? "Unlimited trial is on. Capture in the Mac app." : "Free plan is active. Upgrade when you hit the monthly limit.");
+      setStatus(
+        me.trialActive
+          ? "14-day free trial is active. Capture in the Mac app."
+          : "Trial ended. Subscribe to Hosted ($5/mo) or self-host free on GitHub."
+      );
     }
     $("connect-btn")?.addEventListener("click", async () => {
       try {

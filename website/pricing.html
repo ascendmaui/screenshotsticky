@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Pricing — ScreenshotSticky</title>
-  <meta name="description" content="Free to start with a 14-day unlimited trial. Pro $8, Unlimited $16, Lifetime $39. Founding Pro $5 for the first 200." />
+  <meta name="description" content="Free and open source to self-host ($0). Hosted: free 14-day trial, then $5/month. Premium: $10/month with unlimited captures and priority support." />
   <link rel="canonical" href="https://screenshotsticky.vercel.app/pricing" />
   <link rel="icon" href="/assets/icon.png" type="image/png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -22,73 +22,63 @@
       <span class="logo-text">Screenshot<span>Sticky</span></span>
     </a>
     <nav class="nav-links">
+      <a href="/#self-host">Self-host</a>
       <a href="/#features">Features</a>
       <a href="/pricing">Pricing</a>
       <a href="/affiliate">Affiliates</a>
       <a href="/sign-in">Sign in</a>
     </nav>
-    <a class="btn btn-dark btn-sm" href="/sign-up">Start free</a>
+    <a class="btn btn-dark btn-sm" href="/sign-up">Start 14-day trial</a>
   </header>
   <main>
     <section class="section">
       <div class="pricing-hero">
-        <p class="center-label">Capture first. Pay later.</p>
-        <h1 class="display center">Free to start.<br />14 days unlimited.</h1>
-        <p class="panel-lede center">No card to try the product. After the trial you keep a real Free plan. Upgrade when you outgrow it.</p>
-        <p class="fine center" id="founding-banner"></p>
+        <p class="center-label">Open source or hosted.</p>
+        <h1 class="display center">Self-host free.<br />Or let us host it.</h1>
+        <p class="panel-lede center">Build ScreenshotSticky yourself for $0 under the MIT License, or start a free 14-day Hosted trial with the signed, notarized Mac app and automatic updates.</p>
       </div>
       <p class="form-status" id="status" hidden></p>
-      <div class="pricing-grid four">
+      <div class="pricing-grid three">
         <article class="glass-card price-card" data-plan="free">
-          <p class="price-kicker">Start here</p>
-          <h2>Free</h2>
+          <p class="price-kicker">Open source</p>
+          <h2>Free &amp; open source</h2>
           <p class="price-amount"><span>$0</span><small>/forever</small></p>
-          <p class="price-note">14-day unlimited trial, then this.</p>
+          <p class="price-note">Self-host from source under the MIT License.</p>
           <ul>
-            <li>75 screenshots / month</li>
-            <li>8 video recordings / month</li>
-            <li>Studios, tiles, captions included</li>
-            <li>No credit card</li>
+            <li>Clone &amp; build the native Mac app locally</li>
+            <li>Image Studio, Video Studio, on-device AI &amp; sst CLI</li>
+            <li>No account, no payment, no API key</li>
+            <li>MIT-licensed source on GitHub</li>
           </ul>
-          <a class="btn btn-glass btn-lg" href="/sign-up">Create free account</a>
+          <a class="btn btn-glass btn-lg" href="/#self-host">Self-host free</a>
+          <a class="btn btn-glass" href="https://github.com/ascendmaui/screenshotsticky" target="_blank" rel="noopener">View on GitHub ↗</a>
         </article>
-        <article class="glass-card price-card featured" data-plan="pro">
-          <p class="price-kicker">Most people</p>
-          <h2>Pro</h2>
-          <p class="price-amount"><span>$8</span><small>/month</small></p>
-          <p class="price-note">or $72 / year · $5 founding while slots last</p>
+        <article class="glass-card price-card featured" data-plan="hosted">
+          <p class="price-kicker">Most popular</p>
+          <h2>Hosted</h2>
+          <p class="price-amount"><span>$5</span><small>/month</small></p>
+          <p class="price-note">Free 14-day trial, then $5/month.</p>
           <ul>
+            <li>Signed and notarized app</li>
+            <li>Automatic updates &amp; account</li>
             <li>1,000 screenshots / month</li>
             <li>100 video recordings / month</li>
-            <li>Everything in Free</li>
           </ul>
-          <button class="btn btn-dark btn-lg checkout-btn" type="button" data-plan="pro">Get Pro</button>
-          <button class="btn btn-glass checkout-btn" type="button" data-plan="pro" data-interval="year">Pay yearly · $72</button>
+          <button class="btn btn-dark btn-lg checkout-btn" type="button" data-plan="hosted">Get Hosted · $5/mo</button>
+          <a class="btn btn-glass" href="/sign-up">Start 14-day free trial</a>
         </article>
-        <article class="glass-card price-card" data-plan="unlimited">
-          <p class="price-kicker">No counting</p>
-          <h2>Unlimited</h2>
-          <p class="price-amount"><span>$16</span><small>/month</small></p>
-          <p class="price-note">or $144 / year</p>
+        <article class="glass-card price-card" data-plan="premium">
+          <p class="price-kicker">No limits</p>
+          <h2>Premium</h2>
+          <p class="price-amount"><span>$10</span><small>/month</small></p>
+          <p class="price-note">Everything in Hosted, with no monthly caps.</p>
           <ul>
+            <li>Everything in Hosted</li>
             <li>Unlimited screenshots</li>
             <li>Unlimited recordings</li>
-            <li>Everything included</li>
+            <li>Priority support</li>
           </ul>
-          <button class="btn btn-dark btn-lg checkout-btn" type="button" data-plan="unlimited">Go unlimited</button>
-          <button class="btn btn-glass checkout-btn" type="button" data-plan="unlimited" data-interval="year">Pay yearly · $144</button>
-        </article>
-        <article class="glass-card price-card" data-plan="lifetime">
-          <p class="price-kicker">Own it</p>
-          <h2>Lifetime</h2>
-          <p class="price-amount"><span>$39</span><small>once</small></p>
-          <p class="price-note">Unlimited, forever. One charge.</p>
-          <ul>
-            <li>Unlimited captures</li>
-            <li>No renewals</li>
-            <li>Same product, paid once</li>
-          </ul>
-          <button class="btn btn-dark btn-lg checkout-btn" type="button" data-plan="lifetime">Buy lifetime</button>
+          <button class="btn btn-dark btn-lg checkout-btn" type="button" data-plan="premium" disabled aria-disabled="true">Premium — coming soon</button>
         </article>
       </div>
       <div class="glass-card panel" style="margin-top:2rem">
@@ -97,7 +87,6 @@
         <ul class="coupon-list">
           <li><code>FRIEND50</code> or <code>SS50</code> — 50% off first payment</li>
           <li><code>WELCOME20</code> — 20% off first payment</li>
-          <li>Founding Pro is automatic for the first 200 paid Pro members at $5/mo</li>
         </ul>
         <p class="fine">Share ScreenshotSticky and friends get 50% off. When they pay, you get 50% off your next invoice. <a href="/affiliate">Affiliate kit →</a></p>
       </div>
@@ -105,8 +94,16 @@
   </main>
   <footer class="footer">
     <div class="glass-pill foot">
-      <span>© 2026 ScreenshotSticky</span>
-      <nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/affiliate">Affiliates</a></nav>
+      <span>ScreenshotSticky v1.5.0</span>
+      <span class="dot">·</span>
+      <nav>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/affiliate">Affiliates</a>
+        <a href="https://github.com/ascendmaui/screenshotsticky" target="_blank" rel="noopener">Star us on GitHub ↗</a>
+      </nav>
+      <span class="dot">·</span>
+      <span><a href="https://github.com/ascendmaui/screenshotsticky/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a></span>
     </div>
   </footer>
   <script src="/ref.js"></script>

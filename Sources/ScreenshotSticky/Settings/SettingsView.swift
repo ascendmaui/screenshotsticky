@@ -73,6 +73,8 @@ struct SettingsView: View {
                 }
             }
 
+            RecordingSourcesSection()
+
             Section("Sticky Tiles") {
                 HStack {
                     Text("Tile width")
@@ -251,14 +253,13 @@ struct SettingsView: View {
             }
 
             Section("Upgrade") {
-                Button("Pro · $8 / mo · 1,000 shots · 100 recordings") {
-                    Task { await billing.startCheckout(plan: .pro) }
+                Button("Hosted · $5/month · 1,000 screenshots · 100 recordings") {
+                    Task { await billing.startCheckout(plan: .hosted) }
                 }
-                Button("Unlimited · $16 / mo") {
-                    Task { await billing.startCheckout(plan: .unlimited) }
-                }
-                Button("Lifetime · $39 once") {
-                    Task { await billing.startCheckout(plan: .lifetime) }
+                Button("Premium — coming soon ($10/month · Unlimited + priority support)") {}
+                    .disabled(true)
+                Button("Free & open source · Self-host for $0 (MIT)") {
+                    billing.openSelfHost()
                 }
             }
         }
@@ -285,10 +286,9 @@ struct SettingsView: View {
 
     private var accessLabel: String {
         if !billing.isSignedIn { return "Sign in to start" }
-        if billing.lifetime { return "Lifetime" }
-        if billing.hasPaidAccess { return "Current" }
-        if billing.trialActive { return "14-day trial" }
-        return "Free plan"
+        if billing.lifetime || billing.hasPaidAccess { return "Active" }
+        if billing.trialActive { return "14-day free trial" }
+        return "Free"
     }
 
     private var aboutTab: some View {

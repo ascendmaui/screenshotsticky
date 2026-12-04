@@ -1,5 +1,32 @@
 {
-  "starter": { "name": "Starter", "price": 1, "screenshotsPerMonth": 200, "videosPerMonth": 50, "productId": "prod_V4zg6OAhAtt06y", "priceId": "price_1U4pgl6GhxbWOrW8zHxikhx6" },
-  "plus": { "name": "Plus", "price": 9, "screenshotsPerMonth": 1000, "videosPerMonth": 500, "productId": "prod_V4zgCiFWiJOsdP", "priceId": "price_1U4pgm6GhxbWOrW8WEboYqYK" },
-  "unlimited": { "name": "Unlimited", "price": 20, "screenshotsPerMonth": -1, "videosPerMonth": -1, "productId": "prod_V4zgYGITgeG1NG", "priceId": "price_1U4pgn6GhxbWOrW8l7t0QhP4" }
+  "free": {
+    "name": "Free and open source",
+    "price": 0,
+    "interval": "self-host",
+    "screenshotsPerMonth": -1,
+    "videosPerMonth": -1,
+    "productId": null,
+    "priceId": null,
+    "url": "/#self-host"
+  },
+  "hosted": {
+    "name": "Hosted",
+    "price": 5,
+    "trialDays": 14,
+    "interval": "month",
+    "screenshotsPerMonth": 1000,
+    "videosPerMonth": 100,
+    "productId": "prod_V50w7TyBSDK68M",
+    "priceId": "price_1U4que6GhxbWOrW86OSHv57Q"
+  },
+  "premium": {
+    "name": "Premium",
+    "price": 10,
+    "interval": "month",
+    "screenshotsPerMonth": -1,
+    "videosPerMonth": -1,
+    "productId": "prod_V4zgYGITgeG1NG",
+    "priceId": null,
+    "comingSoon": true
+  }
 }

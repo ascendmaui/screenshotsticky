@@ -11,26 +11,34 @@ async function ready() {
   return ScreenshotStickyAuth.bootClerk();
 }
 
+function updatePremiumButtons(enabled) {
+  document.querySelectorAll('.checkout-btn[data-plan="premium"]').forEach((button) => {
+    if (enabled) {
+      button.disabled = false;
+      button.removeAttribute("aria-disabled");
+      button.textContent = "Get Premium · $10/mo";
+    } else {
+      button.disabled = true;
+      button.setAttribute("aria-disabled", "true");
+      button.textContent = "Premium — coming soon";
+    }
+  });
+}
+
 async function loadOffers() {
   try {
     const response = await fetch("/api/config");
     const data = await response.json();
-    const banner = document.getElementById("founding-banner");
-    if (banner && typeof data.foundingRemaining === "number") {
-      banner.textContent =
-        data.foundingRemaining > 0
-          ? `${data.foundingRemaining} founding Pro slots left at $5/mo.`
-          : "Founding Pro is full. Pro is $8/mo.";
-    }
+    updatePremiumButtons(Boolean(data.premiumCheckoutEnabled));
   } catch {
-    // ignore
+    updatePremiumButtons(false);
   }
 }
 
 document.querySelectorAll(".checkout-btn").forEach((button) => {
   button.addEventListener("click", async () => {
+    if (button.disabled) return;
     const plan = button.getAttribute("data-plan");
-    const interval = button.getAttribute("data-interval") || "month";
     try {
       const instance = await ready();
       if (!instance.user) {
@@ -47,7 +55,7 @@ document.querySelectorAll(".checkout-btn").forEach((button) => {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ plan, interval, ref }),
+        body: JSON.stringify({ plan, interval: "month", ref }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Checkout failed");

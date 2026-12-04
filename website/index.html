@@ -3,29 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ScreenshotSticky — Capture. Pin. Create. Share.</title>
-  <meta name="description" content="Notarized glass screenshots & region recordings for Mac (and Windows). Sticky tiles, Image Studio, Video Studio with captions. A = box shot · S = box record." />
+  <title>ScreenshotSticky — Free &amp; Open-Source Screenshots, Recordings, and Agent CLI</title>
+  <meta name="description" content="Free, MIT-licensed screenshots and screen recordings for macOS and Windows. Self-host in two minutes with on-device AI and the sst agent CLI — no API key, no account, no payment." />
   <meta name="theme-color" content="#e8e4ff" />
   <link rel="canonical" href="https://screenshotsticky.vercel.app/" />
-  <meta property="og:title" content="ScreenshotSticky — Capture. Pin. Create. Share." />
-  <meta property="og:description" content="Notarized glass screenshots & region recordings for Mac (and Windows). Sticky tiles, Image Studio, Video Studio." />
+  <meta property="og:title" content="ScreenshotSticky — Free &amp; Open-Source. Self-Host It in Two Minutes." />
+  <meta property="og:description" content="MIT-licensed screenshots, screen recordings, Image &amp; Video Studios, and the sst agent CLI. On-device AI with no API key required." />
   <meta property="og:url" content="https://screenshotsticky.vercel.app/" />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://screenshotsticky.vercel.app/assets/og.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="ScreenshotSticky — Capture. Pin. Create. Share." />
-  <meta name="twitter:description" content="Notarized glass screenshots & region recordings for Mac (and Windows). Sticky tiles, Image Studio, Video Studio." />
+  <meta name="twitter:title" content="ScreenshotSticky — Free &amp; Open-Source. Self-Host It in Two Minutes." />
+  <meta name="twitter:description" content="MIT-licensed screenshots, screen recordings, Image &amp; Video Studios, and the sst agent CLI. On-device AI with no API key required." />
   <meta name="twitter:image" content="https://screenshotsticky.vercel.app/assets/og.png" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "ScreenshotSticky",
+    "softwareVersion": "1.5.0",
     "operatingSystem": "macOS, Windows",
     "applicationCategory": "UtilitiesApplication",
     "downloadUrl": "https://screenshotsticky.vercel.app/downloads/ScreenshotSticky-macOS-arm64.zip",
     "url": "https://screenshotsticky.vercel.app/",
-    "description": "Notarized glass screenshots & region recordings for Mac (and Windows). Sticky tiles, Image Studio, Video Studio."
+    "description": "Free and open-source glass screenshots and screen recordings for Mac and Windows, with sticky tiles, Image Studio, Video Studio, and the sst agent CLI."
   }
   </script>
   <link rel="icon" href="/assets/icon.png" type="image/png" />
@@ -50,17 +51,20 @@
       <span class="logo-text">Screenshot<span>Sticky</span></span>
     </a>
     <nav class="nav-links">
+      <a href="#self-host">Self-host</a>
+      <a href="#hosted">Hosted plans</a>
       <a href="#features">Features</a>
       <a href="#studios">Studios</a>
       <a href="/pricing">Pricing</a>
       <a href="/affiliate">Affiliates</a>
+      <a href="#download">Download</a>
       <a href="/sign-in">Sign in</a>
     </nav>
     <a class="btn btn-dark btn-sm" href="/sign-up">Create account</a>
   </header>
 
   <main>
-    <!-- HERO — art-directed, no duplicate trio -->
+    <!-- HERO — open source first -->
     <section class="hero section">
       <div class="hero-stage">
         <span class="float-tile ft1" aria-hidden="true"></span>
@@ -70,18 +74,18 @@
 
         <div class="hero-main glass-card">
           <div class="hero-copy">
-            <p class="eyebrow">Capture anything. Pin it. Create magic.</p>
+            <p class="eyebrow">MIT License · macOS &amp; Windows · Agent CLI</p>
             <h1 class="hero-title">
-              <span class="g1">Capture.</span><br />
-              <span class="g2">Pin.</span><br />
-              <span class="g3">Create.</span><br />
-              <span class="g4">Share.</span>
+              <span class="g1">Free and</span><br />
+              <span class="g2">open source.</span><br />
+              <span class="g3">Self-host it</span><br />
+              <span class="g4">in two minutes.</span>
             </h1>
             <div class="hero-rule" aria-hidden="true"></div>
-            <p class="hero-sub">The screenshot tool that turns captures into ideas, instantly.</p>
+            <p class="hero-sub">Built for developers. Clone the repo, build the native app locally, and wire up the sst agent CLI — no API key, no account, no payment.</p>
           </div>
 
-          <!-- Floating fan of capability cards (mock-style stack) -->
+          <!-- Floating fan of capability cards -->
           <div class="hero-fan" aria-label="Key capabilities">
             <div class="fan-stack">
               <article class="fan-card fc1">
@@ -107,8 +111,8 @@
                   <svg viewBox="0 0 40 40" fill="none"><rect x="10" y="18" width="20" height="12" rx="3" fill="#93c5fd" fill-opacity=".9"/><rect x="12" y="13" width="20" height="12" rx="3" fill="#a78bfa" fill-opacity=".95"/><rect x="14" y="8" width="20" height="12" rx="3" fill="url(#st)"/><defs><linearGradient id="st" x1="14" y1="8" x2="34" y2="20"><stop stop-color="#c4b5fd"/><stop offset="1" stop-color="#818cf8"/></linearGradient></defs></svg>
                 </div>
                 <div>
-                  <h3>Studios</h3>
-                  <p>Edit, annotate, and bring ideas to life.</p>
+                  <h3>Studios &amp; Agent CLI</h3>
+                  <p>Edit locally or automate with sst.</p>
                 </div>
               </article>
             </div>
@@ -117,15 +121,131 @@
       </div>
 
       <div class="hero-cta">
-        <a class="btn btn-dark btn-lg" href="/downloads/ScreenshotSticky-macOS-arm64.zip">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Download ScreenshotSticky
-        </a>
-        <p class="platforms">macOS · Apple Silicon native · From $1 / month · Separate screenshot &amp; video limits</p>
+        <div class="hero-cta-row">
+          <a class="btn btn-dark btn-lg" href="#self-host">
+            Self-host free
+          </a>
+          <a class="btn btn-glass btn-lg" href="/pricing">
+            Don't want to self-host? See hosted plans
+          </a>
+        </div>
+        <p class="platforms">MIT open source · v1.5.0 · macOS 14+ Apple Silicon &amp; Windows · On-device AI</p>
       </div>
     </section>
 
-    <!-- FEATURES — mock-style rich rows (one story each, no grid dupe) -->
+    <!-- SELF-HOST FREE (open, ungated) -->
+    <section id="self-host" class="section">
+      <div class="glass-card panel self-host-panel">
+        <div class="panel-head">
+          <span class="pill pill-inline">MIT Open Source · No Account · No Payment</span>
+          <a class="btn btn-glass btn-sm" href="https://github.com/ascendmaui/screenshotsticky" target="_blank" rel="noopener">View source ↗</a>
+        </div>
+        <h2>Self-host free</h2>
+        <p class="panel-lede">Build the native macOS 14+ app and install the <code>sst</code> agent CLI directly from source. Requires Xcode or Xcode Command Line Tools (Swift 5.9+).</p>
+        <p class="fine">Open source under the <a href="https://github.com/ascendmaui/screenshotsticky/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>.</p>
+
+        <ol class="step-list">
+          <li class="step-card glass-inset">
+            <div class="step-head">
+              <span class="step-num">1</span>
+              <div>
+                <h3>Clone the repository</h3>
+                <p>Pull the public MIT-licensed repo from GitHub.</p>
+              </div>
+            </div>
+            <div class="code-wrap">
+              <pre class="code"><code>git clone https://github.com/ascendmaui/screenshotsticky &amp;&amp; cd screenshotsticky</code></pre>
+              <button class="copy-btn" type="button" aria-label="Copy clone command">Copy</button>
+            </div>
+          </li>
+
+          <li class="step-card glass-inset">
+            <div class="step-head">
+              <span class="step-num">2</span>
+              <div>
+                <h3>Build the macOS app</h3>
+                <p>Runs <code>swift build -c release</code>, builds and ad-hoc signs <code>dist/ScreenshotSticky.app</code>, and installs to <code>/Applications/ScreenshotSticky.app</code> (pass <code>INSTALL_TO_APPLICATIONS=0</code> to keep it in <code>dist/</code> only).</p>
+              </div>
+            </div>
+            <div class="code-wrap">
+              <pre class="code"><code>chmod +x scripts/*.sh
+./scripts/build-app.sh</code></pre>
+              <button class="copy-btn" type="button" aria-label="Copy build command">Copy</button>
+            </div>
+            <p class="step-note">For fast dev iteration with SwiftPM (<code>Package.swift</code>):</p>
+            <div class="code-wrap">
+              <pre class="code"><code>swift build
+swift run ScreenshotSticky</code></pre>
+              <button class="copy-btn" type="button" aria-label="Copy swift build command">Copy</button>
+            </div>
+          </li>
+
+          <li class="step-card glass-inset">
+            <div class="step-head">
+              <span class="step-num">3</span>
+              <div>
+                <h3>Run it and grant permissions</h3>
+                <p>Open the built bundle and allow <strong>Screen &amp; System Audio Recording</strong> and <strong>Microphone</strong> in System Settings → Privacy &amp; Security.</p>
+              </div>
+            </div>
+            <div class="code-wrap">
+              <pre class="code"><code>open dist/ScreenshotSticky.app</code></pre>
+              <button class="copy-btn" type="button" aria-label="Copy open app command">Copy</button>
+            </div>
+          </li>
+
+          <li class="step-card glass-inset">
+            <div class="step-head">
+              <span class="step-num">4</span>
+              <div>
+                <h3>Install the <code>sst</code> agent CLI &amp; skill</h3>
+                <p>Control captures from the terminal or AI coding agents. See <code>cli/AGENTS.md</code> and <code>cli/SKILL.md</code> — agents can load <code>cli/SKILL.md</code> directly as a skill.</p>
+              </div>
+            </div>
+            <div class="code-wrap">
+              <pre class="code"><code>./cli/scripts/install.sh
+sst --help</code></pre>
+              <button class="copy-btn" type="button" aria-label="Copy CLI install command">Copy</button>
+            </div>
+          </li>
+        </ol>
+
+        <div class="key-note glass-inset">
+          <h3>Bring your own key? No API key needed.</h3>
+          <p>All AI helpers — Core Image auto-enhance, Vision OCR label suggestions, on-device Speech captions, and NaturalLanguage script drafting — run locally on your Mac (see <code>Sources/ScreenshotSticky/Editor/AIAssist.swift</code>). <code>SST_API_KEY</code> is optional and only reports usage to a private broker. No account, no payment.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- DON'T WANT TO SELF-HOST? -->
+    <section id="hosted" class="section">
+      <div class="glass-card panel hosted-panel">
+        <h2 class="center">Don't want to self-host?</h2>
+        <p class="panel-lede center">Skip building from source. Get the signed, notarized app with automatic updates and account sync.</p>
+
+        <div class="plans-grid">
+          <article class="plan-card glass-inset">
+            <div class="plan-top">
+              <h3>Hosted</h3>
+              <p class="plan-price">Free 14-day trial, then $5/month</p>
+            </div>
+            <p class="plan-desc">Signed and notarized app, automatic updates, account, 1,000 screenshots and 100 recordings per month.</p>
+            <a class="btn btn-glass btn-lg plan-btn" href="/pricing">See Hosted plan →</a>
+          </article>
+
+          <article class="plan-card plan-card-featured glass-inset">
+            <div class="plan-top">
+              <h3>Premium</h3>
+              <p class="plan-price">$10/month</p>
+            </div>
+            <p class="plan-desc">Everything in Hosted, plus unlimited screenshots and recordings and priority support.</p>
+            <a class="btn btn-dark btn-lg plan-btn" href="/pricing">See Premium plan →</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES — rich rows -->
     <section id="features" class="section">
       <div class="glass-card panel features-panel">
         <div class="panel-head">
@@ -135,7 +255,7 @@
             </span>
             <strong>ScreenshotSticky</strong>
           </div>
-          <a class="btn btn-dark btn-sm" href="#download">Get the app ↓</a>
+          <a class="btn btn-dark btn-sm" href="#self-host">Self-host free →</a>
         </div>
         <h2>Everything you need to<br />capture, pin, and create.</h2>
         <p class="panel-lede">Powerful tools that stick.</p>
@@ -192,7 +312,7 @@
               </div>
               <div>
                 <h3>Image Studio</h3>
-                <p>Pen, crop, OCR, and filters — without leaving the sticky.</p>
+                <p>Pen, crop, on-device OCR, and filters — without leaving the sticky.</p>
               </div>
             </div>
             <div class="frow-art tools-row" aria-hidden="true">
@@ -216,7 +336,7 @@
               </div>
               <div>
                 <h3>Video Studio</h3>
-                <p>Timeline with split, AI captions, and voiceover.</p>
+                <p>Timeline with split, on-device AI captions, and voiceover.</p>
               </div>
             </div>
             <div class="frow-art timeline-art" aria-hidden="true">
@@ -262,20 +382,20 @@
         <figure class="mock-wrap">
           <img src="/assets/hero-studio.jpg" alt="Image Studio and Video Studio glass UI" width="1200" height="1200" loading="lazy" />
         </figure>
-        <a class="btn btn-dark btn-lg center-btn" href="#download">Edit in place. Create in flow. →</a>
+        <a class="btn btn-dark btn-lg center-btn" href="#self-host">Self-host free →</a>
       </div>
     </section>
 
     <!-- CAPTIONS -->
     <section id="captions" class="section">
       <div class="glass-card panel captions-hero">
-        <span class="pill">✦ AI Captions + Voiceover</span>
+        <span class="pill">✦ On-device AI Captions + Voiceover</span>
         <h2 class="display center">AI Captions<br /><span class="purple">+ Voiceover</span></h2>
-        <p class="panel-lede center">Create. Caption. Narrate. Engage more.</p>
+        <p class="panel-lede center">Runs locally on your Mac — no API key needed.</p>
         <figure class="mock-wrap">
           <img src="/assets/hero-captions.jpg" alt="AI captions and voiceover timeline" width="1200" height="1200" loading="lazy" />
         </figure>
-        <a class="btn btn-dark btn-lg center-btn" href="#download">Try ScreenshotSticky Glass →</a>
+        <a class="btn btn-dark btn-lg center-btn" href="#download">Download v1.5.0 →</a>
       </div>
     </section>
 
@@ -303,31 +423,48 @@
     <section id="download" class="section">
       <div class="glass-card panel download-panel">
         <h2 class="center">Turn screenshots into something sticky.</h2>
-        <p class="panel-lede center">Create an account · 14-day unlimited trial · Free plan after that · Notarized for Mac</p>
+        <p class="panel-lede center">Self-host free under MIT, or try Hosted free for 14 days (then $5/month) · Notarized for Mac v1.5.0</p>
         <div class="dl-row">
           <a class="btn btn-dark btn-lg" href="/downloads/ScreenshotSticky-macOS-arm64.zip">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            Download for Mac (Apple Silicon)
+            Download for Mac v1.5.0 (.zip)
+          </a>
+          <a class="btn btn-dark btn-lg" href="/downloads/ScreenshotSticky-1.5.0.dmg">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Download for Mac v1.5.0 (.dmg)
           </a>
           <a class="btn btn-glass btn-lg" href="/downloads/ScreenshotSticky-Windows-x64.exe">
             Download for Windows
           </a>
+          <a class="btn btn-glass btn-lg" href="https://github.com/ascendmaui/screenshotsticky/releases" target="_blank" rel="noopener">
+            All releases ↗
+          </a>
           <a class="btn btn-glass btn-lg" href="/sign-up">Create account</a>
           <a class="btn btn-glass btn-lg" href="/pricing">See pricing</a>
         </div>
-        <p class="fine">Version 1.3.0 · Developer ID notarized · Press <kbd>A</kbd> to box-shot · <kbd>S</kbd> to box-record · Grant Screen Recording on first run</p>
+        <p class="fine">SHA-256: SHA256_PLACEHOLDER_DMG</p>
+        <p class="fine">Version 1.5.0 · Developer ID notarized · Press <kbd>A</kbd> to box-shot · <kbd>S</kbd> to box-record · Grant Screen Recording &amp; Microphone on first run</p>
       </div>
     </section>
   </main>
 
   <footer class="footer">
     <div class="glass-pill foot">
-      <span>ScreenshotSticky</span>
+      <span>ScreenshotSticky v1.5.0</span>
       <span class="dot">·</span>
       <a href="/pricing">Pricing</a>
+      <span class="dot">·</span>
       <a href="/affiliate">Affiliates</a>
+      <span class="dot">·</span>
+      <a href="/sign-in">Sign in</a>
+      <span class="dot">·</span>
       <a href="/#download">Download</a>
+      <span class="dot">·</span>
+      <a href="https://github.com/ascendmaui/screenshotsticky" target="_blank" rel="noopener">Star us on GitHub ↗</a>
+      <span class="dot">·</span>
+      <span>Open source under the <a href="https://github.com/ascendmaui/screenshotsticky/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a></span>
     </div>
   </footer>
+  <script src="/script.js" defer></script>
 </body>
 </html>
