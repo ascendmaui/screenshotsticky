@@ -2,10 +2,12 @@ import AppKit
 import AVFoundation
 import CoreMedia
 import ScreenCaptureKit
+import ScreenshotStickyCore
 import VideoToolbox
 
-/// Full-screen / region recorder with system audio via ScreenCaptureKit.
-/// Writes fragmented MP4 so a mid-stream encoder glitch still leaves a playable file.
+/// Full-screen, region, or audio-only recorder supporting independent toggles for
+/// Screen, System Audio, default Microphone, and connected audio input devices.
+/// Writes fragmented MP4 / M4A with one named AAC track per enabled audio source.
 @MainActor
 final class ScreenRecorder: NSObject, ObservableObject {
     static let shared = ScreenRecorder()
@@ -15,37 +17,46 @@ final class ScreenRecorder: NSObject, ObservableObject {
     @Published private(set) var lastStatus: String = ""
 
     private var stream: SCStream?
+    private var audioPipelines: [AudioCapturePipeline] = []
     private var outputURL: URL?
     private var durationTimer: Timer?
     private var recordingStartedAt: Date?
     private var pendingRegion: CGRect?
+    private var activePlan: RecordingPlan?
+    private var usedSCStream = false
 
     private let sampleQueue = DispatchQueue(label: "com.screenshotsticky.recorder.samples", qos: .userInitiated)
 
-    private final class WriterState: @unchecked Sendable {
-        var writer: AVAssetWriter?
-        var videoInput: AVAssetWriterInput?
-        var audioInput: AVAssetWriterInput?
-        var adaptor: AVAssetWriterInputPixelBufferAdaptor?
-        var sessionStarted = false
-        var basePTS = CMTime.invalid
-        var frameCount: Int64 = 0
-        var audioCount: Int64 = 0
-        var audioFailCount: Int = 0
-        var lastVideoPTS = CMTime.zero
+    /// Shared immutable-after-swap bridge accessed from SCK and AVCapture callbacks on `sampleQueue`.
+    private final class ActiveBridge: @unchecked Sendable {
+        private let lock = NSLock()
+        private var _writer: MultiTrackRecordingWriter?
+        private var _discardScreenFrames = false
+
+        var writer: MultiTrackRecordingWriter? {
+            lock.withLock { _writer }
+        }
+
+        var discardScreenFrames: Bool {
+            lock.withLock { _discardScreenFrames }
+        }
+
+        func set(writer: MultiTrackRecordingWriter?, discardScreenFrames: Bool) {
+            lock.withLock {
+                _writer = writer
+                _discardScreenFrames = discardScreenFrames
+            }
+        }
 
         func clear() {
-            writer = nil
-            videoInput = nil
-            audioInput = nil
-            adaptor = nil
-            sessionStarted = false
-            basePTS = .invalid
-            audioFailCount = 0
+            lock.withLock {
+                _writer = nil
+                _discardScreenFrames = false
+            }
         }
     }
 
-    private let state = WriterState()
+    private let bridge = ActiveBridge()
 
     private override init() {
         super.init()
@@ -55,11 +66,116 @@ final class ScreenRecorder: NSObject, ObservableObject {
         try await start(region: nil)
     }
 
-    /// Start recording full display, or a global Cocoa-coordinate region.
+    /// Start recording according to the user's persisted `RecordingSourceSelection`.
     func start(region: CGRect?) async throws {
         guard !isRecording else { return }
         pendingRegion = region
 
+        AudioSourceCatalog.shared.refresh()
+        let available = AudioSourceCatalog.shared.sources
+        let rawPlan = RecordingSourceSettings.shared.plan(available: available)
+
+        guard !rawPlan.isEmpty else {
+            let msg = "Nothing selected — enable at least one source in Settings → Recording Sources."
+            lastStatus = msg
+            AppDelegate.writeLog("record refused: no sources enabled")
+            throw CaptureError.recordingFailed(msg)
+        }
+
+        // Check microphone permission if any mic or external audio input is requested.
+        var plan = rawPlan
+        var statusNotice: String?
+        let requestsMicOrDevice = plan.audioTracks.contains { $0.id != .systemAudio }
+
+        if requestsMicOrDevice {
+            var auth = AVCaptureDevice.authorizationStatus(for: .audio)
+            if auth == .notDetermined {
+                let granted = await AVCaptureDevice.requestAccess(for: .audio)
+                auth = granted ? .authorized : .denied
+            }
+
+            if auth != .authorized {
+                let keptTracks = plan.audioTracks.filter { $0.id == .systemAudio }
+                plan = RecordingPlan(screen: plan.screen, audioTracks: keptTracks)
+                let notice = "Microphone access denied — skipping microphone and audio input devices."
+                statusNotice = notice
+                lastStatus = notice
+                AppDelegate.writeLog("record mic permission denied; remaining screen=\(plan.screen) audioTracks=\(plan.audioTracks.count)")
+
+                if plan.isEmpty {
+                    let msg = "Microphone access is denied and no other sources are enabled. Allow Microphone in System Settings → Privacy & Security."
+                    lastStatus = msg
+                    throw CaptureError.recordingFailed(msg)
+                }
+            }
+        }
+
+        let wantsScreen = plan.screen
+        let wantsSystemAudio = plan.audioTracks.contains { $0.id == .systemAudio }
+        let wantsMic = plan.audioTracks.contains { $0.id == .microphone }
+        let otherDeviceTracks = plan.audioTracks.filter {
+            if case .device = $0.id { return true }
+            return false
+        }
+
+        // Only require SCStream (and Screen Recording permission) when Screen or System Audio is enabled.
+        let needsSCStream = wantsScreen || wantsSystemAudio
+        let useSCStreamForMic: Bool
+        if wantsMic && needsSCStream {
+            if #available(macOS 15.0, *) {
+                useSCStreamForMic = true
+            } else {
+                useSCStreamForMic = false
+            }
+        } else {
+            useSCStreamForMic = false
+        }
+
+        // Determine which audio tracks will use AVCaptureSession.
+        var avCaptureTracks: [AudioTrackPlan] = []
+        if wantsMic && !useSCStreamForMic {
+            if let micTrack = plan.audioTracks.first(where: { $0.id == .microphone }) {
+                avCaptureTracks.append(micTrack)
+            }
+        }
+        avCaptureTracks.append(contentsOf: otherDeviceTracks)
+
+        // Resolve output file URL & container type.
+        AppSettings.shared.ensureDirectories()
+        let isAudioOnly = plan.isAudioOnly
+        let fileType: AVFileType = isAudioOnly ? .m4a : .mp4
+        let prefix: String
+        let ext: String
+        if isAudioOnly {
+            prefix = "Recording_audio"
+            ext = "m4a"
+        } else {
+            prefix = region == nil ? "Recording" : "Recording_region"
+            ext = "mp4"
+        }
+        let name = ScreenshotCapture.timestampedName(prefix: prefix, ext: ext)
+        let url = AppSettings.shared.videoDirectory.appendingPathComponent(name)
+        if FileManager.default.fileExists(atPath: url.path) {
+            try? FileManager.default.removeItem(at: url)
+        }
+        outputURL = url
+        activePlan = plan
+
+        // Build audio track configs in planned order.
+        let audioConfigs = plan.audioTracks.map { Self.makeAudioTrackConfig(for: $0) }
+
+        if !needsSCStream {
+            // Pure audio-only path using AVCaptureSession (no Screen Recording permission or SCStream).
+            try startAudioOnlyCapture(
+                url: url,
+                audioConfigs: audioConfigs,
+                avCaptureTracks: avCaptureTracks,
+                statusNotice: statusNotice
+            )
+            return
+        }
+
+        // SCStream path (screen and/or system audio, plus optional SCStream mic on macOS 15+ and AVCapture devices).
         let content: SCShareableContent
         do {
             content = try await ScreenCaptureContent.fetch()
@@ -78,83 +194,91 @@ final class ScreenRecorder: NSObject, ObservableObject {
             throw CaptureError.noDisplay
         }
 
-        AppSettings.shared.ensureDirectories()
-        let name = ScreenshotCapture.timestampedName(prefix: region == nil ? "Recording" : "Recording_region", ext: "mp4")
-        let url = AppSettings.shared.videoDirectory.appendingPathComponent(name)
-        if FileManager.default.fileExists(atPath: url.path) {
-            try? FileManager.default.removeItem(at: url)
-        }
-        outputURL = url
-
         let ownWindows = content.windows.filter {
             $0.owningApplication?.bundleIdentifier == Bundle.main.bundleIdentifier
         }
         let filter = SCContentFilter(display: display, excludingWindows: ownWindows)
         let scale = CGFloat(max(filter.pointPixelScale, 1))
 
-        var width = display.width
-        var height = display.height
-        if width < 2 || height < 2 {
-            width = max(2, Int(filter.contentRect.width * scale))
-            height = max(2, Int(filter.contentRect.height * scale))
-        }
+        let videoDimensions = Self.resolveVideoDimensions(
+            display: display,
+            filter: filter,
+            scale: scale,
+            region: region,
+            wantsScreen: wantsScreen
+        )
 
-        let config = SCStreamConfiguration()
-        if let region, let source = ScreenshotCapture.displayLocalRect(global: region, display: display, scale: scale) {
-            // sourceRect is in display points; output size is pixels.
-            let src = source.integral
-            config.sourceRect = src
-            width = max(2, Int((src.width * scale).rounded(.toNearestOrAwayFromZero)))
-            height = max(2, Int((src.height * scale).rounded(.toNearestOrAwayFromZero)))
-        }
-        width &= ~1
-        height &= ~1
-        // Keep encoder in a well-supported range (long 5K streams are flaky).
-        let maxEdge = 2560
-        if max(width, height) > maxEdge {
-            let s = Double(maxEdge) / Double(max(width, height))
-            width = (Int(Double(width) * s) & ~1)
-            height = (Int(Double(height) * s) & ~1)
-        }
+        let config = Self.makeSCStreamConfiguration(
+            display: display,
+            scale: scale,
+            region: wantsScreen ? region : nil,
+            width: videoDimensions.width,
+            height: videoDimensions.height,
+            capturesAudio: wantsSystemAudio,
+            captureMicrophone: useSCStreamForMic,
+            microphoneDeviceID: useSCStreamForMic ? AudioSourceCatalog.shared.defaultMicrophoneUID : nil
+        )
 
-        config.width = width
-        config.height = height
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 30)
-        config.queueDepth = 8
-        config.showsCursor = true
-        config.capturesAudio = true
-        config.sampleRate = 48_000
-        config.channelCount = 2
-        config.pixelFormat = kCVPixelFormatType_32BGRA
+        let videoConfig: VideoTrackConfig? = wantsScreen
+            ? VideoTrackConfig(width: videoDimensions.width, height: videoDimensions.height, frameRate: 30)
+            : nil
 
-        try prepareWriter(url: url, width: width, height: height, includeAudio: true)
+        let writer = try MultiTrackRecordingWriter(
+            url: url,
+            fileType: fileType,
+            video: videoConfig,
+            audioTracks: audioConfigs,
+            logger: { AppDelegate.writeLog($0) }
+        )
+        bridge.set(writer: writer, discardScreenFrames: !wantsScreen)
 
         let stream = SCStream(filter: filter, configuration: config, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: sampleQueue)
 
-        var audioOK = true
-        do {
-            try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: sampleQueue)
-        } catch {
-            audioOK = false
-            AppDelegate.writeLog("audio output unavailable, video-only: \(error.localizedDescription)")
-            sampleQueue.sync { self.state.audioInput = nil }
+        var scAudioAttached = false
+        if wantsSystemAudio {
+            do {
+                try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: sampleQueue)
+                scAudioAttached = true
+            } catch {
+                AppDelegate.writeLog("system audio output unavailable: \(error.localizedDescription)")
+                writer.disableAudioTrack(.systemAudio)
+            }
         }
+
+        var scMicAttached = false
+        if useSCStreamForMic {
+            if #available(macOS 15.0, *) {
+                do {
+                    try stream.addStreamOutput(self, type: .microphone, sampleHandlerQueue: sampleQueue)
+                    scMicAttached = true
+                } catch {
+                    AppDelegate.writeLog("SCStream mic output unavailable, falling back to AVCaptureSession: \(error.localizedDescription)")
+                    if let micTrack = plan.audioTracks.first(where: { $0.id == .microphone }) {
+                        avCaptureTracks.insert(micTrack, at: 0)
+                    }
+                }
+            }
+        }
+
+        // Start AVCaptureSession pipelines for any non-SCStream audio inputs.
+        let pipelines = buildAndStartAudioPipelines(for: avCaptureTracks, writer: writer)
 
         do {
             try await stream.startCapture()
         } catch {
+            stopAudioPipelines(pipelines)
             cleanupWriterSync()
-            if audioOK {
+            // Preserve existing video-only retry fallback when SCStream audio fails on a screen recording.
+            if wantsScreen && (wantsSystemAudio || scAudioAttached || scMicAttached) {
                 AppDelegate.writeLog("startCapture with audio failed, retrying video-only: \(error)")
-                try await startConfigured(
+                try await startVideoOnlyFallback(
                     display: display,
                     content: content,
                     url: url,
-                    width: width,
-                    height: height,
-                    region: region,
-                    includeAudio: false
+                    width: videoDimensions.width,
+                    height: videoDimensions.height,
+                    region: region
                 )
                 return
             }
@@ -162,61 +286,135 @@ final class ScreenRecorder: NSObject, ObservableObject {
         }
 
         self.stream = stream
-        beginRecordingUI()
+        self.audioPipelines = pipelines
+        self.usedSCStream = true
+        beginRecordingUI(statusNotice: statusNotice)
         PermissionsManager.shared.markScreenCaptureWorked()
-        AppDelegate.writeLog("record start ok \(width)x\(height) audio=\(audioOK) region=\(region != nil) → \(url.lastPathComponent)")
+        AppDelegate.writeLog(
+            "record start ok screen=\(wantsScreen) \(videoDimensions.width)x\(videoDimensions.height) " +
+            "tracks=\(audioConfigs.map(\.id.rawValue).joined(separator: ",")) region=\(region != nil) → \(url.lastPathComponent)"
+        )
     }
 
-    private func startConfigured(
+    private func startAudioOnlyCapture(
+        url: URL,
+        audioConfigs: [AudioTrackConfig],
+        avCaptureTracks: [AudioTrackPlan],
+        statusNotice: String?
+    ) throws {
+        let writer = try MultiTrackRecordingWriter(
+            url: url,
+            fileType: .m4a,
+            video: nil,
+            audioTracks: audioConfigs,
+            logger: { AppDelegate.writeLog($0) }
+        )
+        bridge.set(writer: writer, discardScreenFrames: true)
+
+        let pipelines = buildAndStartAudioPipelines(for: avCaptureTracks, writer: writer)
+        guard !pipelines.isEmpty else {
+            cleanupWriterSync()
+            let msg = "No selected audio input devices could be opened."
+            lastStatus = msg
+            throw CaptureError.recordingFailed(msg)
+        }
+
+        self.stream = nil
+        self.audioPipelines = pipelines
+        self.usedSCStream = false
+        beginRecordingUI(statusNotice: statusNotice)
+        AppDelegate.writeLog(
+            "record start audio-only tracks=\(audioConfigs.map(\.id.rawValue).joined(separator: ",")) → \(url.lastPathComponent)"
+        )
+    }
+
+    private func startVideoOnlyFallback(
         display: SCDisplay,
         content: SCShareableContent,
         url: URL,
         width: Int,
         height: Int,
-        region: CGRect?,
-        includeAudio: Bool
+        region: CGRect?
     ) async throws {
         cleanupWriterSync()
-        try prepareWriter(url: url, width: width, height: height, includeAudio: includeAudio)
+        let videoConfig = VideoTrackConfig(width: width, height: height, frameRate: 30)
+        let writer = try MultiTrackRecordingWriter(
+            url: url,
+            fileType: .mp4,
+            video: videoConfig,
+            audioTracks: [],
+            logger: { AppDelegate.writeLog($0) }
+        )
+        bridge.set(writer: writer, discardScreenFrames: false)
+        activePlan = RecordingPlan(screen: true, audioTracks: [])
 
         let ownWindows = content.windows.filter {
             $0.owningApplication?.bundleIdentifier == Bundle.main.bundleIdentifier
         }
         let filter = SCContentFilter(display: display, excludingWindows: ownWindows)
         let scale = CGFloat(max(filter.pointPixelScale, 1))
-        let config = SCStreamConfiguration()
-        config.width = width
-        config.height = height
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 30)
-        config.queueDepth = 8
-        config.showsCursor = true
-        config.capturesAudio = includeAudio
-        config.pixelFormat = kCVPixelFormatType_32BGRA
-        if includeAudio {
-            config.sampleRate = 48_000
-            config.channelCount = 2
-        }
-        if let region, let source = ScreenshotCapture.displayLocalRect(global: region, display: display, scale: scale) {
-            config.sourceRect = source.integral
-        }
+        let config = Self.makeSCStreamConfiguration(
+            display: display,
+            scale: scale,
+            region: region,
+            width: width,
+            height: height,
+            capturesAudio: false,
+            captureMicrophone: false,
+            microphoneDeviceID: nil
+        )
 
         let stream = SCStream(filter: filter, configuration: config, delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: sampleQueue)
-        if includeAudio {
-            try? stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: sampleQueue)
-        }
         try await stream.startCapture()
+
         self.stream = stream
-        beginRecordingUI()
+        self.audioPipelines = []
+        self.usedSCStream = true
+        beginRecordingUI(statusNotice: "Audio unavailable — recording video only")
         PermissionsManager.shared.markScreenCaptureWorked()
-        AppDelegate.writeLog("record start configured \(width)x\(height) audio=\(includeAudio)")
+        AppDelegate.writeLog("record start video-only fallback \(width)x\(height)")
     }
 
-    private func beginRecordingUI() {
+    private func buildAndStartAudioPipelines(
+        for tracks: [AudioTrackPlan],
+        writer: MultiTrackRecordingWriter
+    ) -> [AudioCapturePipeline] {
+        var started: [AudioCapturePipeline] = []
+        for track in tracks {
+            guard let device = AudioSourceCatalog.shared.captureDevice(for: track.id) else {
+                AppDelegate.writeLog("audio device missing for \(track.id.rawValue), disabling track")
+                writer.disableAudioTrack(track.id)
+                continue
+            }
+            do {
+                let pipeline = try AudioCapturePipeline(
+                    trackID: track.id,
+                    device: device,
+                    queue: sampleQueue,
+                    writer: writer
+                )
+                pipeline.start()
+                started.append(pipeline)
+            } catch {
+                AppDelegate.writeLog("failed to start audio device \(device.localizedName): \(error.localizedDescription)")
+                writer.disableAudioTrack(track.id)
+            }
+        }
+        return started
+    }
+
+    private func stopAudioPipelines(_ pipelines: [AudioCapturePipeline]) {
+        for pipeline in pipelines {
+            pipeline.stop()
+        }
+    }
+
+    private func beginRecordingUI(statusNotice: String? = nil) {
         isRecording = true
         recordingDuration = 0
         recordingStartedAt = Date()
-        lastStatus = "Recording…"
+        lastStatus = statusNotice ?? "Recording…"
         durationTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -234,7 +432,7 @@ final class ScreenRecorder: NSObject, ObservableObject {
         durationTimer = nil
         recordingStartedAt = nil
 
-        // Flush late frames
+        // Flush late frames/samples
         try? await Task.sleep(nanoseconds: 250_000_000)
 
         if let stream {
@@ -246,13 +444,36 @@ final class ScreenRecorder: NSObject, ObservableObject {
         }
         self.stream = nil
 
-        let frames = await finishWriter()
+        stopAudioPipelines(audioPipelines)
+        audioPipelines.removeAll()
+
+        let activeWriter = bridge.writer
+        bridge.clear()
+
+        // Drain any already-queued sample callbacks before finishing the writer.
+        await withCheckedContinuation { cont in
+            sampleQueue.async {
+                cont.resume()
+            }
+        }
+
+        let summary: RecordingSummary
+        if let activeWriter {
+            summary = await activeWriter.finish()
+        } else {
+            summary = RecordingSummary(videoFrames: 0, audioSamplesByTrack: [:])
+        }
+
+        let wasAudioOnly = activePlan?.isAudioOnly ?? false
+        let didUseSCStream = usedSCStream
         isRecording = false
         recordingDuration = 0
 
         let rawURL = outputURL
         outputURL = nil
         pendingRegion = nil
+        activePlan = nil
+        usedSCStream = false
         NotificationCenter.default.post(name: .recordingStateChanged, object: nil)
 
         guard let rawURL else { return nil }
@@ -264,217 +485,236 @@ final class ScreenRecorder: NSObject, ObservableObject {
         let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
         let size = (attrs?[.size] as? NSNumber)?.int64Value ?? 0
         let playable = MediaRepair.isPlayable(url)
-        AppDelegate.writeLog("record stop frames=\(frames) bytes=\(size) playable=\(playable) \(url.lastPathComponent)")
+        AppDelegate.writeLog(
+            "record stop audioOnly=\(wasAudioOnly) frames=\(summary.videoFrames) " +
+            "audioSamples=\(summary.totalAudioSamples) bytes=\(size) playable=\(playable) \(url.lastPathComponent)"
+        )
 
-        if size < 1000 || frames == 0 || !playable {
-            lastStatus = "No frames captured"
-            throw CaptureError.recordingFailed(
-                "Recording did not produce a playable movie (frames=\(frames), bytes=\(size)). Try again; if it keeps failing, toggle Screen Recording off→on and Quit & Reopen."
-            )
+        if wasAudioOnly {
+            if size < 500 || summary.totalAudioSamples == 0 || !playable {
+                lastStatus = "No audio captured"
+                throw CaptureError.recordingFailed(
+                    "Recording did not produce a playable audio file (samples=\(summary.totalAudioSamples), bytes=\(size))."
+                )
+            }
+            lastStatus = "Saved audio recording"
+        } else {
+            if size < 1000 || summary.videoFrames == 0 || !playable {
+                lastStatus = "No frames captured"
+                throw CaptureError.recordingFailed(
+                    "Recording did not produce a playable movie (frames=\(summary.videoFrames), bytes=\(size)). Try again; if it keeps failing, toggle Screen Recording off→on and Quit & Reopen."
+                )
+            }
+            lastStatus = "Saved recording"
         }
 
-        lastStatus = "Saved recording"
-        PermissionsManager.shared.markScreenCaptureWorked()
+        if didUseSCStream {
+            PermissionsManager.shared.markScreenCaptureWorked()
+        }
         return url
     }
 
-    // MARK: - Writer
-
-    private func prepareWriter(url: URL, width: Int, height: Int, includeAudio: Bool) throws {
-        let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
-        // Fragmented MP4: moov is written incrementally so long clips stay playable
-        // even if the encoder later errors (the -16122 / missing-moov bug).
-        writer.movieFragmentInterval = CMTime(seconds: 2, preferredTimescale: 600)
-        writer.shouldOptimizeForNetworkUse = false
-
-        let bitrate = max(4_000_000, min(16_000_000, width * height * 4))
-        let videoSettings: [String: Any] = [
-            AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: width,
-            AVVideoHeightKey: height,
-            AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: bitrate,
-                AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
-                AVVideoExpectedSourceFrameRateKey: 30,
-                AVVideoMaxKeyFrameIntervalKey: 30,
-                AVVideoAllowFrameReorderingKey: false
-            ] as [String: Any]
-        ]
-        let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
-        videoInput.expectsMediaDataInRealTime = true
-        videoInput.mediaTimeScale = 600
-
-        let sourceAttrs: [String: Any] = [
-            kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
-            kCVPixelBufferWidthKey as String: width,
-            kCVPixelBufferHeightKey as String: height,
-            kCVPixelBufferIOSurfacePropertiesKey as String: [:]
-        ]
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
-            assetWriterInput: videoInput,
-            sourcePixelBufferAttributes: sourceAttrs
-        )
-
-        guard writer.canAdd(videoInput) else {
-            throw CaptureError.recordingFailed("Cannot add video input")
-        }
-        writer.add(videoInput)
-
-        var audioInput: AVAssetWriterInput?
-        if includeAudio {
-            let audioSettings: [String: Any] = [
-                AVFormatIDKey: kAudioFormatMPEG4AAC,
-                AVSampleRateKey: 48_000,
-                AVNumberOfChannelsKey: 2,
-                AVEncoderBitRateKey: 160_000
-            ]
-            let aIn = AVAssetWriterInput(mediaType: .audio, outputSettings: audioSettings)
-            aIn.expectsMediaDataInRealTime = true
-            if writer.canAdd(aIn) {
-                writer.add(aIn)
-                audioInput = aIn
-            }
-        }
-
-        sampleQueue.sync {
-            self.state.writer = writer
-            self.state.videoInput = videoInput
-            self.state.audioInput = audioInput
-            self.state.adaptor = adaptor
-            self.state.sessionStarted = false
-            self.state.basePTS = .invalid
-            self.state.frameCount = 0
-            self.state.audioCount = 0
-            self.state.audioFailCount = 0
-            self.state.lastVideoPTS = .zero
-        }
-    }
-
-    private func finishWriter() async -> Int64 {
-        await withCheckedContinuation { cont in
-            sampleQueue.async {
-                let frames = self.state.frameCount
-                self.state.videoInput?.markAsFinished()
-                self.state.audioInput?.markAsFinished()
-                guard let writer = self.state.writer else {
-                    cont.resume(returning: frames)
-                    return
-                }
-                if writer.status == .writing || writer.status == .unknown {
-                    writer.finishWriting {
-                        if writer.status == .failed {
-                            AppDelegate.writeLog("writer failed: \(writer.error?.localizedDescription ?? "?")")
-                        }
-                        self.state.clear()
-                        cont.resume(returning: frames)
-                    }
-                } else {
-                    AppDelegate.writeLog("writer status on finish: \(writer.status.rawValue) err=\(String(describing: writer.error))")
-                    // Still try finishWriting so any fragments get closed
-                    if writer.status == .failed {
-                        writer.finishWriting {
-                            self.state.clear()
-                            cont.resume(returning: frames)
-                        }
-                    } else {
-                        self.state.clear()
-                        cont.resume(returning: frames)
-                    }
-                }
-            }
-        }
-    }
+    // MARK: - Helpers
 
     private func cleanupWriterSync() {
+        let activeWriter = bridge.writer
+        bridge.clear()
         sampleQueue.sync {
-            state.writer?.cancelWriting()
-            state.clear()
+            activeWriter?.cancel()
         }
+    }
+
+    private static func makeAudioTrackConfig(for track: AudioTrackPlan) -> AudioTrackConfig {
+        switch track.id {
+        case .systemAudio:
+            return AudioTrackConfig(
+                id: track.id,
+                title: track.title,
+                sampleRate: 48_000,
+                channels: 2,
+                bitrate: 160_000
+            )
+        case .microphone, .device:
+            return AudioTrackConfig(
+                id: track.id,
+                title: track.title,
+                sampleRate: 48_000,
+                channels: 1,
+                bitrate: 128_000
+            )
+        case .screen:
+            return AudioTrackConfig(
+                id: track.id,
+                title: track.title,
+                sampleRate: 48_000,
+                channels: 2,
+                bitrate: 160_000
+            )
+        }
+    }
+
+    private static func resolveVideoDimensions(
+        display: SCDisplay,
+        filter: SCContentFilter,
+        scale: CGFloat,
+        region: CGRect?,
+        wantsScreen: Bool
+    ) -> (width: Int, height: Int) {
+        if !wantsScreen {
+            // Audio-only with System Audio: tiny 2x2 dummy video stream whose frames are discarded.
+            return (2, 2)
+        }
+
+        var width = display.width
+        var height = display.height
+        if width < 2 || height < 2 {
+            width = max(2, Int(filter.contentRect.width * scale))
+            height = max(2, Int(filter.contentRect.height * scale))
+        }
+
+        if let region, let source = ScreenshotCapture.displayLocalRect(global: region, display: display, scale: scale) {
+            let src = source.integral
+            width = max(2, Int((src.width * scale).rounded(.toNearestOrAwayFromZero)))
+            height = max(2, Int((src.height * scale).rounded(.toNearestOrAwayFromZero)))
+        }
+
+        width &= ~1
+        height &= ~1
+        let maxEdge = 2560
+        if max(width, height) > maxEdge {
+            let s = Double(maxEdge) / Double(max(width, height))
+            width = max(2, Int(Double(width) * s) & ~1)
+            height = max(2, Int(Double(height) * s) & ~1)
+        }
+        return (max(2, width), max(2, height))
+    }
+
+    private static func makeSCStreamConfiguration(
+        display: SCDisplay,
+        scale: CGFloat,
+        region: CGRect?,
+        width: Int,
+        height: Int,
+        capturesAudio: Bool,
+        captureMicrophone: Bool,
+        microphoneDeviceID: String?
+    ) -> SCStreamConfiguration {
+        let config = SCStreamConfiguration()
+        config.width = width
+        config.height = height
+        config.minimumFrameInterval = CMTime(value: 1, timescale: width <= 2 ? 2 : 30)
+        config.queueDepth = width <= 2 ? 2 : 8
+        config.showsCursor = width > 2
+        config.pixelFormat = kCVPixelFormatType_32BGRA
+        config.capturesAudio = capturesAudio
+        if capturesAudio {
+            config.sampleRate = 48_000
+            config.channelCount = 2
+        }
+        if #available(macOS 15.0, *) {
+            config.captureMicrophone = captureMicrophone
+            if captureMicrophone, let microphoneDeviceID {
+                config.microphoneCaptureDeviceID = microphoneDeviceID
+            }
+        }
+        if let region, let source = ScreenshotCapture.displayLocalRect(global: region, display: display, scale: scale) {
+            config.sourceRect = source.integral
+        }
+        return config
     }
 
     nonisolated fileprivate func handleSample(_ sampleBuffer: CMSampleBuffer, type: SCStreamOutputType) {
-        guard CMSampleBufferDataIsReady(sampleBuffer), CMSampleBufferIsValid(sampleBuffer) else { return }
-        let st = state
-        guard let writer = st.writer else { return }
-        if writer.status == .failed || writer.status == .cancelled { return }
-
-        let rawPTS = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-        guard rawPTS.isValid, rawPTS.isNumeric else { return }
-
-        // Start session on first VIDEO frame only (audio-first start + mixed clocks → -16122).
-        if type == .screen, !st.sessionStarted {
-            guard writer.startWriting() else {
-                AppDelegate.writeLog("startWriting failed: \(writer.error?.localizedDescription ?? "?")")
-                return
-            }
-            writer.startSession(atSourceTime: .zero)
-            st.basePTS = rawPTS
-            st.sessionStarted = true
-        }
-        guard st.sessionStarted, writer.status == .writing else { return }
-
-        let rel = CMTimeSubtract(rawPTS, st.basePTS)
-        guard rel.isValid, rel.isNumeric, rel >= .zero else { return }
+        guard let writer = bridge.writer else { return }
 
         switch type {
         case .screen:
-            guard let input = st.videoInput, input.isReadyForMoreMediaData else { return }
-            if let pb = CMSampleBufferGetImageBuffer(sampleBuffer), let adaptor = st.adaptor {
-                if adaptor.append(pb, withPresentationTime: rel) {
-                    st.frameCount += 1
-                    st.lastVideoPTS = rel
-                } else if writer.status == .failed {
-                    AppDelegate.writeLog("video append failed writer: \(writer.error?.localizedDescription ?? "?")")
-                }
-            }
+            if bridge.discardScreenFrames { return }
+            guard CMSampleBufferDataIsReady(sampleBuffer), CMSampleBufferIsValid(sampleBuffer) else { return }
+            let rawPTS = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+            guard let pb = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+            writer.appendVideo(pb, hostTime: rawPTS)
+
         case .audio:
-            guard let input = st.audioInput, input.isReadyForMoreMediaData else { return }
-            guard let retimed = Self.retimedSample(sampleBuffer, presentation: rel) else { return }
-            if input.append(retimed) {
-                st.audioCount += 1
-                st.audioFailCount = 0
-            } else {
-                st.audioFailCount += 1
-                if st.audioFailCount == 1 {
-                    AppDelegate.writeLog("audio append fail (will retry, then drop audio): \(writer.error?.localizedDescription ?? "n/a")")
-                }
-                // Don't let bad audio kill the movie — disable audio after a few failures.
-                if st.audioFailCount >= 8 {
-                    st.audioInput = nil
-                    AppDelegate.writeLog("audio disabled after repeated append failures")
-                }
-            }
+            writer.appendAudio(trackID: .systemAudio, sampleBuffer: sampleBuffer)
+
         default:
-            break
+            if #available(macOS 15.0, *), type == .microphone {
+                writer.appendAudio(trackID: .microphone, sampleBuffer: sampleBuffer)
+            }
+        }
+    }
+}
+
+// MARK: - AVCaptureSession audio pipeline for external devices (and macOS 14 / audio-only mic)
+
+private final class AudioCapturePipeline: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
+    let trackID: RecordingSourceID
+    private let session: AVCaptureSession
+    private weak var writer: MultiTrackRecordingWriter?
+
+    init(
+        trackID: RecordingSourceID,
+        device: AVCaptureDevice,
+        queue: DispatchQueue,
+        writer: MultiTrackRecordingWriter
+    ) throws {
+        self.trackID = trackID
+        self.session = AVCaptureSession()
+        self.writer = writer
+        super.init()
+
+        session.beginConfiguration()
+        let input = try AVCaptureDeviceInput(device: device)
+        guard session.canAddInput(input) else {
+            session.commitConfiguration()
+            throw CaptureError.recordingFailed("Cannot add audio input \(device.localizedName)")
+        }
+        session.addInput(input)
+
+        let output = AVCaptureAudioDataOutput()
+        // Force LPCM 48 kHz mono so all device tracks feed consistent PCM to the AAC encoder.
+        output.audioSettings = [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: 48_000,
+            AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false
+        ]
+        output.setSampleBufferDelegate(self, queue: queue)
+        guard session.canAddOutput(output) else {
+            session.commitConfiguration()
+            throw CaptureError.recordingFailed("Cannot add audio output for \(device.localizedName)")
+        }
+        session.addOutput(output)
+        session.commitConfiguration()
+    }
+
+    func start() {
+        session.startRunning()
+    }
+
+    func stop() {
+        if session.isRunning {
+            session.stopRunning()
         }
     }
 
-    nonisolated private static func retimedSample(_ sample: CMSampleBuffer, presentation: CMTime) -> CMSampleBuffer? {
-        var count: CMItemCount = 0
-        CMSampleBufferGetSampleTimingInfoArray(sample, entryCount: 0, arrayToFill: nil, entriesNeededOut: &count)
-        guard count > 0 else { return nil }
-        var infos = Array(repeating: CMSampleTimingInfo(), count: count)
-        CMSampleBufferGetSampleTimingInfoArray(sample, entryCount: count, arrayToFill: &infos, entriesNeededOut: &count)
-        let first = infos[0].presentationTimeStamp
-        for i in 0..<infos.count {
-            let delta = CMTimeSubtract(infos[i].presentationTimeStamp, first)
-            infos[i].presentationTimeStamp = CMTimeAdd(presentation, delta)
-            if infos[i].decodeTimeStamp.isValid && infos[i].decodeTimeStamp.isNumeric {
-                let dDelta = CMTimeSubtract(infos[i].decodeTimeStamp, first)
-                infos[i].decodeTimeStamp = CMTimeAdd(presentation, dDelta)
-            } else {
-                infos[i].decodeTimeStamp = .invalid
-            }
+    func captureOutput(
+        _ output: AVCaptureOutput,
+        didOutput sampleBuffer: CMSampleBuffer,
+        from connection: AVCaptureConnection
+    ) {
+        guard let writer else { return }
+        let rawPTS = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        let hostPTS: CMTime
+        if let syncClock = session.synchronizationClock {
+            hostPTS = CMSyncConvertTime(rawPTS, from: syncClock, to: CMClockGetHostTimeClock())
+        } else {
+            hostPTS = rawPTS
         }
-        var out: CMSampleBuffer?
-        let status = CMSampleBufferCreateCopyWithNewTiming(
-            allocator: kCFAllocatorDefault,
-            sampleBuffer: sample,
-            sampleTimingEntryCount: count,
-            sampleTimingArray: &infos,
-            sampleBufferOut: &out
-        )
-        return status == noErr ? out : nil
+        writer.appendAudio(trackID: trackID, sampleBuffer: sampleBuffer, hostTime: hostPTS)
     }
 }
 
@@ -482,6 +722,8 @@ extension ScreenRecorder: SCStreamDelegate {
     nonisolated func stream(_ stream: SCStream, didStopWithError error: Error) {
         AppDelegate.writeLog("stream stopped: \(error)")
         Task { @MainActor in
+            self.stopAudioPipelines(self.audioPipelines)
+            self.audioPipelines.removeAll()
             self.isRecording = false
             self.lastStatus = error.localizedDescription
             NotificationCenter.default.post(
@@ -514,14 +756,15 @@ extension Notification.Name {
 enum MediaRepair {
     static func isPlayable(_ url: URL) -> Bool {
         guard FileManager.default.fileExists(atPath: url.path) else { return false }
-        // Fast header probe: mp4 ftyp / moov or fragmented moof
+        // Fast header probe: mp4/m4a ftyp / moov or fragmented moof
         guard let fh = try? FileHandle(forReadingFrom: url) else { return false }
         defer { try? fh.close() }
         let head = (try? fh.read(upToCount: 64)) ?? Data()
         let ascii = String(data: head, encoding: .isoLatin1) ?? ""
         if ascii.contains("ftyp") || ascii.contains("moov") || ascii.contains("moof") {
             let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value ?? 0
-            return size > 8_000
+            let minBytes: Int64 = (url.pathExtension.lowercased() == "m4a") ? 500 : 8_000
+            return size > minBytes
         }
         return false
     }
@@ -542,12 +785,13 @@ enum MediaRepair {
         let ffmpeg = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg"]
             .first { FileManager.default.isExecutableFile(atPath: $0) }
         guard let bin = ffmpeg else { return nil }
+        let ext = url.pathExtension.isEmpty ? "mp4" : url.pathExtension
         let dest = url.deletingLastPathComponent()
-            .appendingPathComponent(url.deletingPathExtension().lastPathComponent + "_fixed.mp4")
+            .appendingPathComponent(url.deletingPathExtension().lastPathComponent + "_fixed.\(ext)")
         try? FileManager.default.removeItem(at: dest)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: bin)
-        p.arguments = ["-y", "-err_detect", "ignore_err", "-i", url.path, "-c", "copy", "-movflags", "+faststart", dest.path]
+        p.arguments = ["-y", "-err_detect", "ignore_err", "-i", url.path, "-map", "0", "-c", "copy", "-movflags", "+faststart", dest.path]
         p.standardOutput = FileHandle.nullDevice
         p.standardError = FileHandle.nullDevice
         do {
