@@ -40,9 +40,13 @@ OUT_ZIP="${OUT_ZIP:-$ROOT/dist/${APP_NAME}-macOS-arm64.zip}"
 STAGING_DIR="$ROOT/dist/.notarize-staging"
 UPLOAD_ZIP="$STAGING_DIR/${APP_NAME}-upload.zip"
 KEY_FILE=""
+KEY_FILE_IS_TEMP=0   # only ever delete a key file this script itself created in STAGING_DIR
 
 cleanup() {
-  if [[ -n "$KEY_FILE" && -f "$KEY_FILE" ]]; then
+  # SAFETY: never delete a caller-supplied key (APPLE_NOTARY_KEY_PATH), and never
+  # touch anything under an App Store Connect private_keys directory.
+  if [[ "$KEY_FILE_IS_TEMP" == "1" && -n "$KEY_FILE" && -f "$KEY_FILE" \
+        && "$KEY_FILE" == "$STAGING_DIR"/* && "$KEY_FILE" != *"/private_keys/"* && "$KEY_FILE" != *"/.appstoreconnect/"* ]]; then
     rm -f "$KEY_FILE"
   fi
   rm -rf "$STAGING_DIR"
@@ -86,6 +90,7 @@ if [[ -n "${APPLE_NOTARY_KEY:-}" || -n "${APPLE_NOTARY_KEY_PATH:-}" ]]; then
     else
       mkdir -p "$STAGING_DIR"
       KEY_FILE="$STAGING_DIR/AuthKey.p8"
+      KEY_FILE_IS_TEMP=1
       echo "$APPLE_NOTARY_KEY" | base64 --decode > "$KEY_FILE"
       chmod 600 "$KEY_FILE"
     fi
