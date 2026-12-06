@@ -70,8 +70,12 @@
         <article class="glass-card price-card" data-plan="premium">
           <p class="price-kicker">No limits</p>
           <h2>Premium</h2>
-          <p class="price-amount"><span>$4.99</span><small>/month</small></p>
+          <p class="price-amount"><span id="premium-price">$4.99</span><small id="premium-interval">/month</small></p>
           <p class="price-note">Everything in Hosted, with unlimited captures and Pro Tools.</p>
+          <div class="interval-toggle" style="margin:0.5rem 0">
+            <label class="interval-btn active" data-interval="month">Monthly</label>
+            <label class="interval-btn" data-interval="year">Yearly · $39</label>
+          </div>
           <ul>
             <li>Everything in Hosted</li>
             <li>Unlimited screenshots</li>
