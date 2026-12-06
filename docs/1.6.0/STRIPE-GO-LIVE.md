@@ -30,6 +30,13 @@ The app/API read the price IDs ONLY from env vars STRIPE_PREMIUM_MONTHLY_PRICE_I
 ## Hosted plan
 The existing Hosted $5/mo plan (CATALOG.foundingMonthly) is left untouched in 1.6.0.
 
+## FFmpeg helper codesigning (1.6.0 Pro Tools)
+The ffmpeg/ffprobe helpers live in Resources/Helpers/ (gitignored binaries; built with scripts/build-ffmpeg-lgpl.sh).
+scripts/build-app.sh copies them into Contents/Helpers/, codesigns each with the hardened runtime using the same
+SIGN_IDENTITY and a timestamp, and signs them before the app bundle. For the MAS build, each helper gets
+Resources/FFmpegHelper.entitlements (com.apple.security.app-sandbox + com.apple.security.inherit). Licenses
+(Resources/Licenses + THIRD_PARTY_LICENSES) are copied into Contents/Resources and are tracked in git.
+
 ## Flag for John
 1.5.0 sells "Hosted" at $5/mo (founding price) and planned Premium at $10/mo. The new Premium price of $4.99/mo is
 cheaper than Hosted. Either Hosted gets folded into Premium, or Hosted's price changes. This isn't decided yet; I'm flagging it rather than guessing.
