@@ -75,6 +75,7 @@ struct VideoEditorView: View {
     let item: CaptureItem
     var onSave: (URL) -> Void
     var onCancel: () -> Void
+    @ObservedObject private var billing = BillingStore.shared
 
     @State private var player: AVPlayer?
     @State private var clips: [TimelineClip] = []
@@ -104,6 +105,22 @@ struct VideoEditorView: View {
     @State private var scriptDraft = ""
     @State private var showShortcuts = false
     @FocusState private var editorFocused: Bool
+
+    // MARK: Redaction (free Region Redact tool)
+    @State private var redactionRegions: [RedactionRegion] = []
+    @State private var redactIsSolid = false
+    @State private var redactStrength: CGFloat = 1.0
+    @State private var redactColor: Color = .black
+    @State private var isRedactToolActive = false
+    @State private var redactDragStart: CGPoint?
+    @State private var redactDraftRect: CGRect?
+    @State private var videoSize: CGSize = .zero
+
+    // MARK: Pro Tools (ffmpeg, premium-gated)
+    @State private var proToolResult: FFmpegProToolResult?
+    @State private var proToolStatus = ""
+    @State private var proToolProgress: Double = 0
+    @State private var showingProToolsPaywall = false
 
     private var timelineDuration: Double {
         clips.reduce(0) { $0 + $1.usableDuration }
@@ -195,6 +212,9 @@ struct VideoEditorView: View {
         .sheet(isPresented: $showShortcuts) {
             shortcutsSheet
         }
+        .sheet(isPresented: $showingProToolsPaywall) {
+            ProToolsPaywallView()
+        }
     }
 
     private var shortcutsSheet: some View {
@@ -250,6 +270,47 @@ struct VideoEditorView: View {
         statusMessage = "Text box added at \(format(currentTime))"
     }
 
+    // MARK: Redaction
+
+    private func addRedactionRegion() {
+        // Default region: centered, covering 25% of the frame.
+        let r = CGRect(x: 0.375, y: 0.375, width: 0.25, height: 0.25)
+        let kind: RedactionRegion.Kind
+        if redactIsSolid {
+            kind = .solid(color: NSColor(redactColor).cgColor)
+        } else {
+            kind = .blur(strength: redactStrength)
+        }
+        redactionRegions.append(RedactionRegion(rect: r, kind: kind))
+        statusMessage = "Redaction region added (\(redactionRegions.count))"
+    }
+
+    private func redactedVideoComposition(composition: AVComposition) -> AVMutableVideoComposition {
+        guard !redactionRegions.isEmpty else {
+            let vc = AVMutableVideoComposition(propertiesOf: composition)
+            vc.frameDuration = CMTime(value: 1, timescale: 600)
+            return vc
+        }
+        let regions = redactionRegions
+        return AVMutableVideoComposition(asset: composition, applyingCIFiltersWithHandler: { request in
+            let output = RedactionFilterGraph.apply(regions: regions, to: request.sourceImage)
+            request.finish(with: output, context: nil)
+        })
+    }
+
+    /// Map a point in the preview view's coordinate space to a normalized 0..1 rect origin.
+    /// The preview uses .resizeAspect gravity, so letterboxing must be compensated.
+    private func previewPointToNormalized(_ point: CGPoint, in size: CGSize, videoSize: CGSize) -> CGPoint {
+        let scale = min(size.width / max(videoSize.width, 1), size.height / max(videoSize.height, 1))
+        let fittedW = videoSize.width * scale
+        let fittedH = videoSize.height * scale
+        let offsetX = (size.width - fittedW) / 2
+        let offsetY = (size.height - fittedH) / 2
+        let nx = max(0, min(1, (point.x - offsetX) / max(fittedW, 1)))
+        let ny = max(0, min(1, (point.y - offsetY) / max(fittedH, 1)))
+        return CGPoint(x: nx, y: ny)
+    }
+
     // MARK: Top
 
     private var topBar: some View {
@@ -294,6 +355,28 @@ struct VideoEditorView: View {
             } else {
                 ProgressView("Loading…").tint(.white)
             }
+            // Redaction region drawing overlay
+            if isRedactToolActive {
+                RedactionCanvas(
+                    regions: $redactionRegions,
+                    draftRect: redactDraftRect,
+                    dragStart: $redactDragStart,
+                    videoSize: videoSize,
+                    onDragEnd: { normalizedRect in
+                        guard !normalizedRect.isEmpty else { return }
+                        let kind: RedactionRegion.Kind
+                        if redactIsSolid {
+                            kind = .solid(color: NSColor(redactColor).cgColor)
+                        } else {
+                            kind = .blur(strength: redactStrength)
+                        }
+                        redactionRegions.append(RedactionRegion(rect: normalizedRect, kind: kind))
+                        redactDraftRect = nil
+                        redactDragStart = nil
+                        statusMessage = "Redaction region added (\(redactionRegions.count))"
+                    }
+                )
+            }
             // Live caption preview
             if let cap = captions.first(where: { currentTime >= $0.start && currentTime <= $0.end }) {
                 VStack {
@@ -311,6 +394,55 @@ struct VideoEditorView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: 360)
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    guard isRedactToolActive else { return }
+                    if value.translation == .zero {
+                        redactDragStart = value.location
+                        redactDraftRect = .zero
+                    } else {
+                        guard let start = redactDragStart else { return }
+                        let size = CGSize(width: 360, height: 360)
+                        let p0 = previewPointToNormalized(start, in: size, videoSize: videoSize)
+                        let p1 = previewPointToNormalized(value.location, in: size, videoSize: videoSize)
+                        let rect = CGRect(
+                            x: min(p0.x, p1.x),
+                            y: min(p0.y, p1.y),
+                            width: abs(p1.x - p0.x),
+                            height: abs(p1.y - p0.y)
+                        )
+                        redactDraftRect = rect
+                    }
+                }
+                .onEnded { value in
+                    guard isRedactToolActive, let start = redactDragStart,
+                          let draft = redactDraftRect, draft.width > 0.01, draft.height > 0.01 else {
+                        redactDraftRect = nil
+                        redactDragStart = nil
+                        return
+                    }
+                    let size = CGSize(width: 360, height: 360)
+                    let p0 = previewPointToNormalized(start, in: size, videoSize: videoSize)
+                    let p1 = previewPointToNormalized(value.location, in: size, videoSize: videoSize)
+                    let rect = CGRect(
+                        x: min(p0.x, p1.x),
+                        y: min(p0.y, p1.y),
+                        width: abs(p1.x - p0.x),
+                        height: abs(p1.y - p0.y)
+                    )
+                    let kind: RedactionRegion.Kind
+                    if redactIsSolid {
+                        kind = .solid(color: NSColor(redactColor).cgColor)
+                    } else {
+                        kind = .blur(strength: redactStrength)
+                    }
+                    redactionRegions.append(RedactionRegion(rect: rect, kind: kind))
+                    redactDraftRect = nil
+                    redactDragStart = nil
+                    statusMessage = "Redaction region added (\(redactionRegions.count))"
+                }
+        )
     }
 
     // MARK: Timeline
@@ -496,6 +628,143 @@ struct VideoEditorView: View {
                     }
                 }
 
+                EditorSectionHeader(title: "Redact (free)")
+                HStack {
+                    if isRedactToolActive {
+                        Button {
+                            isRedactToolActive = false
+                            statusMessage = "Redact tool off"
+                        } label: {
+                            Label("Redacting…", systemImage: "eye.slash.fill")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.red)
+                    } else {
+                        Button {
+                            isRedactToolActive = true
+                            statusMessage = "Redact tool on — drag on preview to add a region"
+                        } label: {
+                            Label("Redact", systemImage: "eye.slash")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.red)
+                    }
+                }
+                Toggle("Solid box", isOn: $redactIsSolid)
+                    .toggleStyle(.switch)
+                    .disabled(redactionRegions.isEmpty && !isRedactToolActive)
+                if !redactIsSolid {
+                    HStack {
+                        Text("Blur strength").font(.caption)
+                        Slider(value: $redactStrength, in: 0...1)
+                        Text("\(Int(redactStrength * 100))%").font(.caption.monospacedDigit()).frame(width: 36)
+                    }
+                } else {
+                    ColorPicker("Box color", selection: $redactColor)
+                }
+                HStack {
+                    Button("Add region at playhead") { addRedactionRegion() }
+                        .buttonStyle(.bordered)
+                        .frame(maxWidth: .infinity)
+                    Button("Clear", role: .destructive) { redactionRegions.removeAll() }
+                        .buttonStyle(.borderless)
+                        .disabled(redactionRegions.isEmpty)
+                }
+                ForEach(Array(redactionRegions.enumerated()), id: \.element.id) { idx, region in
+                    HStack(spacing: 6) {
+                        Text("\(idx + 1)").font(.caption2.monospacedDigit()).foregroundStyle(.secondary).frame(width: 16)
+                        switch region.kind {
+                        case .blur(let s):
+                            Text("Blur \(Int(s * 100))%").font(.caption)
+                        case .solid(let c):
+                            Text("Solid").font(.caption)
+                            Circle().fill(Color(c)).frame(width: 8, height: 8)
+                        }
+                        Spacer()
+                        Text(String(format: "%.0f,%.0f %.0f×%.0f",
+                                    region.rect.origin.x * 100, region.rect.origin.y * 100,
+                                    region.rect.size.width * 100, region.rect.size.height * 100))
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                        Button(role: .destructive) {
+                            redactionRegions.removeAll { $0.id == region.id }
+                        } label: { Image(systemName: "xmark.circle") }
+                            .buttonStyle(.borderless)
+                    }
+                }
+                if !redactionRegions.isEmpty {
+                    Text("Rectangles are fixed for the whole clip and stored in normalized 0..1 coordinates.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+
+                EditorSectionHeader(title: "Pro Tools (ffmpeg)")
+                if billing.hasProTools {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Unlocked — Premium").font(.caption2).foregroundStyle(.green)
+                        ForEach(FFmpegProTool.allCases, id: \.self) { tool in
+                            HStack(spacing: 6) {
+                                Button {
+                                    Task { await runProTool(tool) }
+                                } label: {
+                                    HStack {
+                                        Image(systemName: proToolIcon(tool))
+                                        Text(tool.title)
+                                        Spacer()
+                                        Text(tool.blurb)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(2)
+                                    }
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(isExporting)
+                            }
+                        }
+                        if let result = proToolResult {
+                            HStack {
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Pro Tool complete").font(.caption).foregroundStyle(.secondary)
+                                    Text(result.outputURL.lastPathComponent).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                            }
+                            .padding(6)
+                            .background(Color.green.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+                        }
+                        if !proToolStatus.isEmpty {
+                            Text(proToolStatus).font(.caption2).foregroundStyle(.secondary)
+                        }
+                        if proToolProgress > 0 {
+                            ProgressView(value: proToolProgress)
+                                .controlSize(.small)
+                        }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Image(systemName: "lock.fill").foregroundStyle(.orange)
+                            Text("Premium required").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Text("Unlock Stitch, Blur Regions, Trim, Compress, Convert, and Watermark with Premium ($10/month or legacy Unlimited/Lifetime).")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                        Button("Upgrade to Premium…") {
+                            showingProToolsPaywall = true
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .frame(maxWidth: .infinity)
+                    }
+                    .padding(8)
+                    .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                }
+
                 EditorSectionHeader(title: "Stitch stills")
                 HStack {
                     Text("Still length").font(.caption)
@@ -584,14 +853,19 @@ struct VideoEditorView: View {
             }
             let asset = AVURLAsset(url: url)
             var d = (try? await asset.load(.duration)).map { CMTimeGetSeconds($0) } ?? 0
+            var vsize: CGSize = .zero
             if !(d.isFinite && d > 0), let tracks = try? await asset.loadTracks(withMediaType: .video),
                let track = tracks.first,
                let td = try? await track.load(.timeRange) {
                 d = CMTimeGetSeconds(td.duration)
             }
+            if let tracks = try? await asset.loadTracks(withMediaType: .video), let track = tracks.first {
+                vsize = (try? await track.load(.naturalSize)) ?? .zero
+            }
             let dur = (d.isFinite && d > 0) ? d : 0
             await MainActor.run {
                 duration = dur
+                videoSize = vsize
                 let clip = TimelineClip(url: url, duration: max(dur, VideoTimelineMath.minClipDuration))
                 clips = [clip]
                 selectedClipID = clip.id
@@ -891,8 +1165,14 @@ struct VideoEditorView: View {
 
             let burnCaptions = includeCaptionsInExport && !captions.isEmpty
             let needsOverlay = burnCaptions || !overlays.isEmpty
+            let hasRedaction = !redactionRegions.isEmpty
+
             var videoComp: AVMutableVideoComposition?
-            if needsOverlay {
+            if hasRedaction {
+                // Region Redact: apply CIFilters per frame via applyingCIFiltersWithHandler.
+                // Note: this is mutually exclusive with CALayer overlays; redaction takes precedence.
+                videoComp = redactedVideoComposition(composition: composition)
+            } else if needsOverlay {
                 let vc = AVMutableVideoComposition(propertiesOf: composition)
                 if vc.renderSize.width < 2 || vc.renderSize.height < 2 {
                     if let track = composition.tracks(withMediaType: .video).first {
@@ -1045,6 +1325,60 @@ struct VideoEditorView: View {
         )
     }
 
+    // MARK: Pro Tools
+
+    private func proToolIcon(_ tool: FFmpegProTool) -> String {
+        switch tool {
+        case .stitch: return "arrow.merge"
+        case .blur: return "circle.dashed"
+        case .trim: return "scissors"
+        case .compress: return "arrow.down.circle"
+        case .convert: return "arrow.triangle.branch"
+        case .watermark: return "text.badge.plus"
+        }
+    }
+
+    private func runProTool(_ tool: FFmpegProTool) async {
+        guard billing.hasProTools else {
+            showingProToolsPaywall = true
+            return
+        }
+        let input = clips.first?.url ?? item.fileURL
+
+        isExporting = true
+        proToolStatus = "Running \(tool.title)…"
+        proToolProgress = 0
+        proToolResult = nil
+        defer { isExporting = false }
+
+        do {
+            let outDir = AppSettings.shared.videoDirectory
+            let outURL = outDir.appendingPathComponent(
+                "ss-pro-\(tool.rawValue)-\(UUID().uuidString).mp4"
+            )
+            let request = FFmpegProToolRequest(
+                inputURLs: [input],
+                outputURL: outURL
+            )
+            let result = try await FFmpegProTools.shared.run(tool, request: request) { p in
+                Task { @MainActor in
+                    proToolProgress = p
+                }
+            }
+            await MainActor.run {
+                proToolResult = result
+                proToolStatus = "\(tool.title) complete"
+                proToolProgress = 0
+                statusMessage = "Pro Tool exported \(result.outputURL.lastPathComponent)"
+            }
+        } catch {
+            await MainActor.run {
+                proToolStatus = "Failed: \(error.localizedDescription)"
+                statusMessage = proToolStatus
+            }
+        }
+    }
+
     private func format(_ t: Double) -> String {
         guard t.isFinite else { return "0:00" }
         let s = Int(t.rounded(.down))
@@ -1052,5 +1386,151 @@ struct VideoEditorView: View {
     }
 }
 
-// Fix TimelineClip mutation - id was let but we tried reassignment; already using new inits for split.
-// Need TimelineClip to allow id in memberwise - already has id: UUID = UUID()
+// MARK: - Redaction canvas overlay
+
+/// Transparent overlay on the video preview for drawing redaction rectangles.
+/// Coordinates are normalized 0..1 (origin top-left) so they map to any output resolution.
+struct RedactionCanvas: View {
+    @Binding var regions: [RedactionRegion]
+    var draftRect: CGRect?
+    @Binding var dragStart: CGPoint?
+    var videoSize: CGSize
+    var onDragEnd: (CGRect) -> Void
+
+    var body: some View {
+        Canvas { ctx, size in
+            // Draw existing regions
+            for region in regions {
+                let r = normalizedToView(region.rect, in: size)
+                ctx.fill(Path(r), with: .color(.red.opacity(0.35)))
+                ctx.stroke(Path(r), with: .color(.red), lineWidth: 2)
+                let label = regionKindLabel(region.kind)
+                ctx.draw(
+                    Text(label).font(.caption2.weight(.bold)).foregroundColor(.white),
+                    at: r.origin,
+                    anchor: .topLeading
+                )
+            }
+            // Draw in-progress drag rect
+            if let draft = draftRect, draft.width > 0, draft.height > 0 {
+                let r = normalizedToView(draft, in: size)
+                ctx.fill(Path(r), with: .color(.red.opacity(0.15)))
+                ctx.stroke(Path(r), with: .color(.red), lineWidth: 2)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func normalizedToView(_ rect: CGRect, in size: CGSize) -> CGRect {
+        CGRect(x: rect.origin.x * size.width, y: rect.origin.y * size.height,
+               width: rect.size.width * size.width, height: rect.size.height * size.height)
+    }
+
+    private func regionKindLabel(_ kind: RedactionRegion.Kind) -> String {
+        switch kind {
+        case .blur(let s): return "Blur \(Int(s * 100))%"
+        case .solid: return "Solid"
+        }
+    }
+}
+
+// MARK: - Pro Tools paywall
+
+struct ProToolsPaywallView: View {
+    @ObservedObject private var billing = BillingStore.shared
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 10) {
+                Image(systemName: "star.fill")
+                    .foregroundStyle(GlassStyle.lilac)
+                Text("Pro Tools")
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .foregroundStyle(GlassStyle.ink)
+                Spacer()
+            }
+
+            Text("Unlock ffmpeg-powered Pro Tools in Video Studio.")
+                .foregroundStyle(GlassStyle.muted)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(alignment: .leading, spacing: 8) {
+                proToolRow("Stitch Clips", "Concatenate N clips with scale/pad and optional crossfade.")
+                proToolRow("Blur Regions", "Post-record blur or solid-box redaction on any video file.")
+                proToolRow("Trim", "Fast stream-copy trim or exact re-encode trim.")
+                proToolRow("Compress", "CRF or bitrate-constrained compression with optional target file size.")
+                proToolRow("Convert", "MP4 (H.264 VideoToolbox + AAC) or GIF (palettegen/paletteuse).")
+                proToolRow("Watermark", "Text (drawtext) or PNG image (overlay) watermark.")
+            }
+
+            HStack(alignment: .top, spacing: 10) {
+                planButton(.premium)
+                selfHostButton
+            }
+
+            if !billing.lastMessage.isEmpty {
+                Text(billing.lastMessage)
+                    .font(.caption)
+                    .foregroundStyle(GlassStyle.muted)
+            }
+
+            HStack {
+                Button("Refresh") { Task { await billing.refreshEntitlement() } }
+                    .disabled(billing.isBusy)
+                Button("Account") { Task { await billing.openPortal() } }
+                Spacer()
+                Button("Cancel") { dismiss() }
+            }
+        }
+        .padding(22)
+        .frame(width: 560)
+        .background(EditorTheme.canvasBackground)
+        .preferredColorScheme(.light)
+    }
+
+    private func proToolRow(_ title: String, _ blurb: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "star.fill")
+                .font(.caption2)
+                .foregroundStyle(.orange)
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text("·").font(.caption).foregroundStyle(.secondary)
+            Text(blurb).font(.caption).foregroundStyle(.secondary)
+            Spacer()
+        }
+    }
+
+    private func planButton(_ plan: BillingPlan) -> some View {
+        Button {
+            Task { await billing.startCheckout(plan: plan) }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(plan.displayName).font(.headline)
+                Text("\(plan.monthlyPriceUSD)/month")
+                    .font(.subheadline.weight(.semibold))
+                Text(plan.blurb).font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+        }
+        .buttonStyle(.bordered)
+    }
+
+    private var selfHostButton: some View {
+        Button {
+            billing.openSelfHost()
+            dismiss()
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Free & open source").font(.headline)
+                Text("$0 · Self-host")
+                    .font(.subheadline.weight(.semibold))
+                Text("Build from source under the MIT License").font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+        }
+        .buttonStyle(.bordered)
+    }
+}

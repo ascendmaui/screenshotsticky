@@ -1,0 +1,27 @@
+ScreenshotSticky — Third-Party Notices
+======================================
+
+FFmpeg
+------
+- Version: 7.1
+- Source: ffmpeg-7.1.tar.xz (https://ffmpeg.org/releases/ffmpeg-7.1.tar.xz)
+- License: LGPL v2.1-or-later
+- License text: Contents/Resources/Licenses/FFmpeg-LGPL-2.1.txt (verbatim COPYING.LGPLv2.1)
+- Build record: Contents/Resources/Licenses/FFmpeg-BUILD.txt
+- Configure line:
+  ./configure --disable-autodetect --disable-gpl --disable-version3 --disable-nonfree
+  --disable-doc --disable-ffplay --disable-network --enable-videotoolbox
+  --enable-audiotoolbox --enable-zlib --enable-bzlib --enable-static --disable-shared
+  --enable-small (arm64 macOS, clang)
+- The ffmpeg and ffprobe binaries are shipped as self-contained static executables in
+  Contents/Helpers/. They are separate, user-replaceable helper processes; the app does
+  not statically link FFmpeg, consistent with LGPL section 6.
+
+This product uses code from FFmpeg (http://ffmpeg.org), licensed under the LGPLv2.1.
+
+Source offer
+------------
+The exact FFmpeg source tarball used for each release, plus the build script
+(scripts/build-ffmpeg-lgpl.sh), is published on the corresponding GitHub release
+(ffmpeg-7.1-src.tar.xz). This written offer is valid for at least three (3) years
+from the date of distribution. No modifications were made to FFmpeg source.

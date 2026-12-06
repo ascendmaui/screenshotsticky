@@ -190,11 +190,11 @@ function bindCheckoutButtons() {
       if (premiumEnabled) {
         button.disabled = false;
         button.removeAttribute("aria-disabled");
-        button.textContent = "Premium $10/mo";
+        button.textContent = "Premium $4.99/mo";
       } else {
         button.disabled = true;
         button.setAttribute("aria-disabled", "true");
-        button.textContent = "Premium — coming soon";
+        button.textContent = "Premium — unavailable";
       }
     }
     button.addEventListener("click", async () => {

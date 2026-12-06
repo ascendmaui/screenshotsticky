@@ -10,13 +10,13 @@ APP_DIR="$ROOT/dist/${APP_NAME}.app"
 CONTENTS="$APP_DIR/Contents"
 MACOS="$CONTENTS/MacOS"
 RESOURCES="$CONTENTS/Resources"
+HELPERS="$CONTENTS/Helpers"
 ENTITLEMENTS="$ROOT/Resources/ScreenshotSticky.entitlements"
+HELPER_ENTITLEMENTS="$ROOT/Resources/FFmpegHelper.entitlements"
 SOURCE_PLIST="$ROOT/Resources/Info.plist"
 
 # Default: ad-hoc sign (launches reliably without a provisioning profile).
 # Optional: SIGN_IDENTITY="Developer ID Application: …" for distribution.
-# Note: bare "Apple Development" identities often fail to launch (error 163)
-# without an Xcode-managed provisioning profile for this bundle id.
 SIGN_IDENTITY="${SIGN_IDENTITY:-}"
 
 # Version stamping (prevents drift vs git tags):
@@ -72,9 +72,46 @@ if [[ -z "${BIN:-}" || ! -f "$BIN" ]]; then
   exit 1
 fi
 
+# --- FFmpeg helpers (LGPL) --------------------------------------------------
+# The helpers are built by scripts/build-ffmpeg-lgpl.sh into Resources/Helpers/.
+# They are gitignored binaries; fail loudly if missing so the app never ships
+# without the Pro Tools ffmpeg/ffprobe binaries.
+HELPERS_SRC="$ROOT/Resources/Helpers"
+for helper in ffmpeg ffprobe; do
+  if [[ ! -x "$HELPERS_SRC/$helper" ]]; then
+    echo "✗ Missing $HELPERS_SRC/$helper — Pro Tools cannot ship without it."
+    echo "  Run: scripts/build-ffmpeg-lgpl.sh  (builds ffmpeg + ffprobe into Resources/Helpers/)"
+    exit 1
+  fi
+done
+
+# Codesign the helpers (hardened runtime, same identity, timestamp) BEFORE signing the app.
+sign_helper() {
+  local helper="$1"
+  if [[ -n "$SIGN_IDENTITY" ]]; then
+    if [[ "$SIGN_IDENTITY" == "Developer ID"* ]]; then
+      codesign --force \
+        --options runtime \
+        --timestamp \
+        --sign "$SIGN_IDENTITY" \
+        --entitlements "$HELPER_ENTITLEMENTS" \
+        "$helper"
+    else
+      codesign --force --sign "$SIGN_IDENTITY" \
+        --entitlements "$HELPER_ENTITLEMENTS" \
+        --timestamp=none \
+        "$helper"
+    fi
+  else
+    codesign --force --sign - \
+      --entitlements "$HELPER_ENTITLEMENTS" \
+      "$helper"
+  fi
+}
+
 echo "→ Assembling app bundle at $APP_DIR"
 rm -rf "$APP_DIR"
-mkdir -p "$MACOS" "$RESOURCES"
+mkdir -p "$MACOS" "$RESOURCES" "$HELPERS"
 
 cp "$BIN" "$MACOS/$APP_NAME"
 chmod +x "$MACOS/$APP_NAME"
@@ -85,7 +122,26 @@ if [[ -f "$ROOT/Resources/AppIcon.icns" ]]; then
   cp "$ROOT/Resources/AppIcon.icns" "$RESOURCES/AppIcon.icns"
 fi
 
-echo "→ Signing…"
+echo "→ Copying FFmpeg helpers into Contents/Helpers/"
+install -m 0755 "$HELPERS_SRC/ffmpeg" "$HELPERS/ffmpeg"
+install -m 0755 "$HELPERS_SRC/ffprobe" "$HELPERS/ffprobe"
+
+echo "→ Copying third-party licenses into Contents/Resources/"
+LICENSES_SRC="$ROOT/Resources/Licenses"
+if [[ -d "$LICENSES_SRC" ]]; then
+  mkdir -p "$RESOURCES/Licenses"
+  cp "$LICENSES_SRC/FFmpeg-LGPL-2.1.txt" "$RESOURCES/Licenses/FFmpeg-LGPL-2.1.txt" 2>/dev/null || true
+  cp "$LICENSES_SRC/FFmpeg-BUILD.txt" "$RESOURCES/Licenses/FFmpeg-BUILD.txt" 2>/dev/null || true
+fi
+if [[ -f "$ROOT/THIRD_PARTY_LICENSES" ]]; then
+  cp "$ROOT/THIRD_PARTY_LICENSES" "$RESOURCES/THIRD_PARTY_LICENSES"
+fi
+
+echo "→ Codesigning ffmpeg helpers"
+sign_helper "$HELPERS/ffmpeg"
+sign_helper "$HELPERS/ffprobe"
+
+echo "→ Signing app bundle…"
 if [[ -n "$SIGN_IDENTITY" ]]; then
   echo "   identity: $SIGN_IDENTITY"
   # Developer ID distribution requires hardened runtime + Apple timestamp for notarization.

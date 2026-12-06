@@ -21,12 +21,13 @@
   },
   "premium": {
     "name": "Premium",
-    "price": 10,
+    "price": 4.99,
+    "annualPrice": 39,
     "interval": "month",
     "screenshotsPerMonth": -1,
     "videosPerMonth": -1,
     "productId": "prod_V4zgYGITgeG1NG",
     "priceId": null,
-    "comingSoon": true
+    "annualPriceId": null
   }
 }

@@ -17,6 +17,9 @@ website/.vercel
 windows/node_modules/
 windows/dist/
 windows/*.log
+# FFmpeg helper binaries (built by scripts/build-ffmpeg-lgpl.sh; not committed)
+Resources/Helpers/
+
 # Website / Stripe / Clerk
 node_modules/
 .env
