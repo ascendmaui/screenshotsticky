@@ -11,9 +11,14 @@ unless it's built with `--enable-gpl` (which makes the whole build GPL) or `--en
    --enable-videotoolbox --enable-audiotoolbox --enable-libfreetype --arch=arm64 --target-os=darwin --cc=clang \
    --extra-cflags="-mmacosx-version-min=14.0" --extra-ldflags="-mmacosx-version-min=14.0"`
   (Also build x86_64 and lipo it into a universal binary.)
-- Shipping form: a separate `ffmpeg` (and `ffprobe`) helper in Contents/Helpers, with its shared libav* dylibs in Contents/Frameworks.
-  The app runs it as a separate process and doesn't statically link it, so the user can swap the libraries (LGPL §6).
-- Sign each dylib and the helpers with the hardened runtime. For the MAS build, give the helper `com.apple.security.app-sandbox` + `com.apple.security.inherit`.
+- Shipping form: a separate `ffmpeg` (and `ffprobe`) helper in Contents/Helpers, static executables linking only /usr/lib and /System.
+  The app runs them as separate processes and doesn't statically link them, so the user can swap the libraries (LGPL §6).
+- Sign the helpers with the hardened runtime before signing the app. For the MAS build, give each helper
+  `com.apple.security.app-sandbox` + `com.apple.security.inherit` (Resources/FFmpegHelper.entitlements).
+- `scripts/build-app.sh` copies Resources/Helpers/ffmpeg + ffprobe into Contents/Helpers/, copies
+  Resources/Licenses and THIRD_PARTY_LICENSES into Contents/Resources, codesigns the helpers (hardened runtime,
+  same SIGN_IDENTITY, timestamp) before signing the app, and fails loudly if the helpers are missing
+  (run scripts/build-ffmpeg-lgpl.sh first). Resources/Helpers/ is gitignored (binaries); the licenses are tracked.
 
 ## Obligations met in the product
 - THIRD_PARTY_LICENSES lists FFmpeg (LGPL-2.1-or-later), the full LGPL 2.1 text (Contents/Resources/Licenses/LGPL-2.1.txt), and the exact FFmpeg version, commit and configure line.
