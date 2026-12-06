@@ -52,17 +52,17 @@ public enum BillingPlan: String, Codable, CaseIterable, Sendable {
         monthlyScreenshotLimit == nil && monthlyVideoLimit == nil
     }
 
-    public var monthlyPriceUSD: Int {
+    public var monthlyPriceUSD: String {
         switch self {
-        case .none, .free, .trial: return 0
-        case .hosted: return 5
-        case .premium: return 10
-        case .starter: return 1
-        case .founding: return 5
-        case .pro: return 8
-        case .plus: return 9
-        case .unlimited: return 16
-        case .lifetime: return 39
+        case .none, .free, .trial: return "$0"
+        case .hosted: return "$5"
+        case .premium: return "$4.99"
+        case .starter: return "$1"
+        case .founding: return "$5"
+        case .pro: return "$8"
+        case .plus: return "$9"
+        case .unlimited: return "$16"
+        case .lifetime: return "$39"
         }
     }
 

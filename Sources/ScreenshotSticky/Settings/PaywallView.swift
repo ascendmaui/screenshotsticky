@@ -37,13 +37,13 @@ struct PaywallView: View {
                 Button("Connect key") { billing.applyDeviceToken(billing.deviceToken) }
             } else {
                 Text(billing.trialActive
-                     ? "Your free 14-day trial is active. Continue on Hosted ($5/month) after day 14, or self-host free under the MIT License."
-                     : "You reached your monthly limit. Upgrade to Hosted ($5/month) for 1,000 screenshots and 100 recordings per month, or self-host free under the MIT License.")
+                     ? "Your free 14-day trial is active. Continue on Hosted ($5/month) after day 14, or upgrade to Premium ($4.99/month) for unlimited captures and Pro Tools, or self-host free under the MIT License."
+                     : "You reached your monthly limit. Upgrade to Hosted ($5/month) for 1,000 screenshots and 100 recordings per month, or Premium ($4.99/month) for unlimited captures and Pro Tools, or self-host free under the MIT License.")
                     .foregroundStyle(GlassStyle.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(alignment: .top, spacing: 10) {
                     planButton(.hosted)
-                    premiumComingSoonButton
+                    planButton(.premium)
                     selfHostButton
                 }
             }
@@ -95,7 +95,7 @@ struct PaywallView: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(plan.displayName).font(.headline)
-                Text("$\(plan.monthlyPriceUSD)/month")
+                Text("\(plan.monthlyPriceUSD)/month")
                     .font(.subheadline.weight(.semibold))
                 Text(plan.blurb).font(.caption).foregroundStyle(.secondary)
             }
@@ -103,22 +103,6 @@ struct PaywallView: View {
             .padding(10)
         }
         .buttonStyle(.bordered)
-    }
-
-    private var premiumComingSoonButton: some View {
-        Button {
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Premium — coming soon").font(.headline)
-                Text("$10/month")
-                    .font(.subheadline.weight(.semibold))
-                Text(BillingPlan.premium.blurb).font(.caption).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-        }
-        .buttonStyle(.bordered)
-        .disabled(true)
     }
 
     private var selfHostButton: some View {

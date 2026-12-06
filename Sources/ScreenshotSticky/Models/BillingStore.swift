@@ -67,6 +67,11 @@ final class BillingStore: ObservableObject {
         return false
     }
 
+    /// True when the account is on Premium (or legacy Unlimited/Lifetime), which unlocks Pro Tools.
+    var hasProTools: Bool {
+        lifetime || plan == .premium || plan == .unlimited || plan == .lifetime
+    }
+
     var hasCaptureAccess: Bool {
         isSignedIn && (hasPaidAccess || trialActive || plan == .free || plan == .trial)
     }

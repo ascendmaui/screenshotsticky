@@ -256,8 +256,9 @@ struct SettingsView: View {
                 Button("Hosted · $5/month · 1,000 screenshots · 100 recordings") {
                     Task { await billing.startCheckout(plan: .hosted) }
                 }
-                Button("Premium — coming soon ($10/month · Unlimited + priority support)") {}
-                    .disabled(true)
+                Button("Premium · $4.99/month · Unlimited + Pro Tools + priority support") {
+                    Task { await billing.startCheckout(plan: .premium) }
+                }
                 Button("Free & open source · Self-host for $0 (MIT)") {
                     billing.openSelfHost()
                 }
@@ -305,7 +306,10 @@ struct SettingsView: View {
             }
             .font(.body.monospaced())
             Spacer()
-            Text("Version 1.5.0 · Notarized Developer ID")
+            Text("Version 1.6.0 · Notarized Developer ID")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("Uses code from FFmpeg (http://ffmpeg.org), licensed under the LGPLv2.1. See THIRD_PARTY_LICENSES.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
