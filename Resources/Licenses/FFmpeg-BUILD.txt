@@ -1,0 +1,8 @@
+FFmpeg version: 7.1
+Source tarball: ffmpeg-7.1.tar.xz
+SHA-256: 40973d44970dbc83ef302b0609f2e74982be2d85916dd2ee7472d30678a7abe6
+Configure line: ./configure --prefix=/Users/john/sst16-tmp/build-ffmpeg-lgpl/install --pkg-config-flags=--static --extra-cflags=-mmacosx-version-min=14.0 -arch arm64 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk --extra-ldflags=-mmacosx-version-min=14.0 -arch arm64 --extra-ldflags=-Wl,-headerpad_max_install_names --arch=arm64 --target-os=darwin --cc=clang --disable-autodetect --disable-gpl --disable-version3 --disable-nonfree --disable-doc --disable-ffplay --disable-network --enable-videotoolbox --enable-audiotoolbox --enable-zlib --enable-bzlib --enable-static --disable-shared --enable-small
+Build date: 2026-12-05T23:19:18Z
+Built for: arm64 macOS 14.0+
+Helper: Resources/Helpers/ffmpeg, Resources/Helpers/ffprobe (self-contained static executables)
+LGPL text: Resources/Licenses/FFmpeg-LGPL-2.1.txt (verbatim COPYING.LGPLv2.1)
